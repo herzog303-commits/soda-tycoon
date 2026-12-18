@@ -501,6 +501,59 @@ function drawBubbles() {
 // PIXEL ART SCENE (soda stand background)
 // ====================================================
 
+// One staff member seen through the stand window.
+// job: 0 = factory worker (hard hat), 1 = manager (suit and tie), 2 = scientist (lab coat, goggles)
+function drawWindowStaff(fx, job, n) {
+  var hair = ["#5a3a1e", "#222222", "#d9a441"][n % 3];
+  var skin = ["#ffcc99", "#c98f62", "#f3d2b0"][n % 3];
+  noStroke();
+  // shoulders
+  fill(job === 0 ? "#ff8f1f" : (job === 1 ? "#27375f" : C_WHITE));
+  rect(fx-7, 120, 14, 9, 3);
+  if (job === 1) {                                   // white shirt and red tie
+    fill(C_WHITE); rect(fx-2, 120, 4, 9);
+    fill(C_RED);   rect(fx-1, 121, 2, 7);
+  }
+  if (job === 2) { fill("#c1c8d4"); rect(fx-1, 121, 1, 8); }   // coat opening
+  // head
+  fill(hair);  ellipse(fx, 108, 14, 11);
+  fill(skin);  ellipse(fx, 112, 12, 12);
+  fill(C_BLACK); ellipse(fx-2, 111, 2, 2); ellipse(fx+2, 111, 2, 2);
+  fill("#b5523b"); ellipse(fx, 115, 4, 2);
+  if (job === 0) {                                   // yellow hard hat
+    fill(C_BYELLOW); ellipse(fx, 106, 14, 9); rect(fx-8, 106, 16, 3, 1);
+  }
+  if (job === 2) {                                   // goggles
+    fill("#27375f"); rect(fx-6, 109, 12, 4, 2);
+    fill(C_BCYAN);   rect(fx-5, 110, 4, 2, 1); rect(fx+1, 110, 4, 2, 1);
+  }
+}
+
+// A sales rep standing outside in a red cap, waving a sign
+function drawSalesRep(x, n) {
+  var y = CUST_Y - 8;                                // stands a little behind the customers
+  var wave = Math.sin(gFrame * 0.15 + n * 2.1) * 2;
+  var skin = ["#e8b58a", "#8d5a3b", "#ffcc99"][n % 3];
+  noStroke();
+  fill(0, 0, 0, 45); ellipse(x, y+19, 16, 5);
+  fill("#3b4660"); rect(x-5, y+9, 4, 9, 1); rect(x+1, y+9, 4, 9, 1);   // legs
+  fill(C_BLACK);   rect(x-6, y+17, 5, 2, 1); rect(x+1, y+17, 5, 2, 1); // shoes
+  fill(C_RED);     rect(x-6, y-5, 12, 15, 4);                          // red shirt
+  fill(C_WHITE);   rect(x-2, y-5, 4, 4, 1);                            // collar
+  // arm up, holding the sign on a stick
+  fill("#b5352f"); rect(x+5, y-9 + wave/2, 3, 9, 1);
+  fill("#8a4a22"); rect(x+6, y-24 + wave, 2, 17);
+  fill("#b07d00"); rect(x-1, y-31 + wave, 16, 10, 3);
+  fill(C_BYELLOW); rect(x-1, y-32 + wave, 16, 10, 3);
+  fill(C_RED); rect(x+5, y-30 + wave, 4, 6, 1);                        // little can on the sign
+  fill("#dfe4ec"); rect(x+5, y-31 + wave, 4, 2, 1);
+  // head and cap
+  fill(skin); ellipse(x, y-11, 13, 12);
+  fill(C_RED); rect(x-7, y-19, 14, 5, 2); rect(x+3, y-16, 6, 2, 1);
+  fill(C_BLACK); ellipse(x-1, y-11, 2, 2); ellipse(x+3, y-11, 2, 2);
+  fill("#b5523b"); ellipse(x+1, y-7, 4, 2);
+}
+
 function drawScene() {
   var t   = getDayTime();
   var sky = getSkyRGB(t);
@@ -693,22 +746,17 @@ function drawScene() {
   fill(255, 255, 255, 55); rect(27, 93, 7, 32); rect(37, 93, 3, 32);    // shine
 
   // ── STAFF IN WINDOW ───────────────────────────────────
-  var totalStaff = staff.sc + staff.wo + staff.mg + staff.sr;
-  if (totalStaff > 0) {
-    var numFaces = totalStaff >= 8 ? 3 : (totalStaff >= 4 ? 2 : 1);
-    // [centre, left, right] hair colour, shirt colour
-    var fHair   = ["#5a3a1e", "#d9a441", "#222222"];
-    var fShirt  = [C_RED, C_WHITE, C_BLUE];
-    var fXpos   = [47, 32, 62];
-    for (var f = 0; f < numFaces; f++) {
-      var fx = fXpos[f];
-      fill(fShirt[f]); rect(fx-7, 120, 14, 9, 3);         // shoulders
-      fill(fHair[f]);  ellipse(fx, 108, 14, 11);          // hair
-      fill("#ffcc99"); ellipse(fx, 112, 12, 12);          // face
-      fill(C_BLACK);   ellipse(fx-2, 111, 2, 2); ellipse(fx+2, 111, 2, 2); // eyes
-      fill("#b5523b"); ellipse(fx, 115, 4, 2);            // smile
+  // Up to 3 people show in the window, taking turns by job:
+  // factory workers, then managers, then scientists.
+  var inWindow = [];
+  var left = [staff.wo, staff.mg, staff.sc];
+  while (inWindow.length < 3 && left[0] + left[1] + left[2] > 0) {
+    for (var jb = 0; jb < 3 && inWindow.length < 3; jb++) {
+      if (left[jb] > 0) { inWindow.push(jb); left[jb]--; }
     }
   }
+  var fXpos = [47, 32, 62];   // centre, left, right
+  for (var f = 0; f < inWindow.length; f++) drawWindowStaff(fXpos[f], inWindow[f], f);
 
   // ── Window frame and counter ─────────────────────────
   fill(trimCol);
@@ -791,6 +839,9 @@ function drawScene() {
   setFont(FONT_TITLE); textSize(8); textAlign(CENTER, CENTER);
   text(signLabel, 47, 73);
   setFont(FONT_BODY);
+
+  // ── SALES REPS: up to 3 stand outside waving signs ───
+  for (var rp = 0; rp < Math.min(3, staff.sr); rp++) drawSalesRep(158 + rp * 17, rp);
 
   // ── CARBONATION MACHINE: one more roof tank per level (eqLevel 1-3) ──
   // The tanks stay short so they fit under the goal bar at the top.
@@ -2006,8 +2057,17 @@ function drawEventOverlay() {
 
 function drawNotification() {
   if (tNotif <= 0) return;
-  // Gold banner with a darker lip
   noStroke();
+  if (gScreen !== "MAIN") {
+    // On the other screens the banner sits in the title bar, beside BACK,
+    // so it never covers a row of buttons
+    fill("#b07d00"); rect(78, 33, 308, 20, 10);
+    fill(C_BYELLOW); rect(78, 31, 308, 20, 10);
+    fill(C_BLACK); textSize(9); textAlign(CENTER, CENTER);
+    text(notifMsg, 232, 41);
+    return;
+  }
+  // Main screen: gold banner with a darker lip, over the bottom of the scene
   fill("#b07d00"); rect(28, 176, 344, 34, 12);
   fill(C_BYELLOW); rect(28, 172, 344, 34, 12);
   fill(C_BLACK); textSize(10); textAlign(CENTER, CENTER);
