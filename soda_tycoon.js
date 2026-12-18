@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.3 — Sierra Adventure Game Style
+// 🥤 SODA TYCOON v1.5
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -21,25 +21,28 @@ var gScreen = "TITLE";
 var cheatBuffer = "";
 var CHEAT_CODE  = "showmemoney";
 
-// ── EGA COLOR PALETTE ────────────────────────────────
-var C_BLACK  = "#000000";
-var C_BLUE   = "#0000AA";
-var C_CYAN   = "#00AAAA";
-var C_RED    = "#AA0000";
-var C_GREEN  = "#00AA00";
-var C_LGRAY  = "#AAAAAA";
-var C_DGRAY  = "#555555";
-var C_BBLUE  = "#5555FF";
-var C_BCYAN  = "#55FFFF";
-var C_BRED   = "#FF5555";
-var C_BGREEN = "#55FF55";
-var C_BYELLOW= "#FFFF55";
+// ── COLOR PALETTE ────────────────────────────────────
+// (the names are from the old EGA palette; the colours are now softer)
+var FONT_BODY  = "Nunito";      // everyday words
+var FONT_TITLE = "Lilita One";  // big chunky headings
+var C_BLACK  = "#0f1522";
+var C_BLUE   = "#2f7bff";
+var C_CYAN   = "#14a6c9";
+var C_RED    = "#e53935";
+var C_GREEN  = "#22b455";
+var C_LGRAY  = "#c1c8d4";
+var C_DGRAY  = "#4a5468";
+var C_BBLUE  = "#6ea4ff";
+var C_BCYAN  = "#5fd4ff";
+var C_BRED   = "#ff6b5e";
+var C_BGREEN = "#4fd97b";
+var C_BYELLOW= "#ffc02e";
 var C_WHITE  = "#FFFFFF";
-var C_BROWN  = "#AA5500";
+var C_BROWN  = "#b0672a";
 var C_TAN    = "#DDBB77";
 var C_SKY    = "#4466BB";
-var C_GRASS  = "#44AA22";
-var C_DIRT   = "#885522";
+var C_GRASS  = "#57c26a";
+var C_DIRT   = "#9a6a3f";
 
 // ── ECONOMY ──────────────────────────────────────────
 var cash        = 500;
@@ -67,18 +70,22 @@ var mktPrices = [0.50, 0.30, 0.20, 1.00, 1.20, 1.10, 1.10, 0.80, 1.50];
 
 // ── RECIPES ──────────────────────────────────────────
 // Ingredient amounts per can: [cw, su, ca, cs, ds, ci, os, lj, ss]
-var R_NAMES  = ["Classic Cola","Diet Cola","Citrus Spark","Sunset Orange","Strawberry Lmn"];
-var R_EMOJI  = ["🥤","🫧","🍋","🍊","🍓"];
-var R_TIER   = ["Tier 1","Tier 1","Tier 1.5","Tier 1.5","Tier 2"];
-var R_UNLOCK = [0, 0, 1, 1, 2]; // bldLevel required
+var R_NAMES  = ["Classic Cola","Diet Cola","Citrus Spark","Sunset Orange","Strawberry Lmn",
+                "Cola Twist","Fruit Punch"];
+var R_EMOJI  = ["🥤","🫧","🍋","🍊","🍓","🌀","🍹"];
+var R_TIER   = ["Tier 1","Tier 1","Tier 1.5","Tier 1.5","Tier 2","Tier 3","Tier 4"];
+var R_UNLOCK = [0, 0, 1, 1, 2, 3, 4]; // bldLevel required
 var R_AMTS   = [
   [1,1,1,1,0,0,0,0,0], // Classic Cola
   [1,0,1,1,1,0,0,0,0], // Diet Cola
   [1,1,1,0,0,1,0,0,0], // Citrus Spark
   [1,2,1,0,0,0,1,0,0], // Sunset Orange
-  [1,1,1,0,0,0,0,2,1]  // Strawberry Lemonade
+  [1,1,1,0,0,0,0,2,1], // Strawberry Lemonade
+  [1,1,1,1,0,1,0,0,0], // Cola Twist   (Bottling Plant)
+  [1,2,1,0,0,1,1,1,1]  // Fruit Punch  (Mega Factory)
 ];
-var R_PRICES = [2.50, 3.00, 3.50, 4.00, 6.00]; // suggested sell prices
+var R_PRICES = [2.50, 3.00, 3.50, 4.00, 6.00, 7.00, 12.00]; // normal sell prices
+var PRICE_MAX_X = 3;   // the price can go up to 3 times the normal price
 
 var flavor = 0; // active recipe index (0-4)
 
@@ -92,11 +99,11 @@ var staff   = {sc:0, wo:0, mg:0, sr:0};
 var S_KEYS  = ["sc","wo","mg","sr"];
 var S_NAMES = ["Scientist","Factory Worker","Manager","Sales Rep"];
 var S_EMOJI = ["🔬","⚙️","📋","💼"];
-var S_COSTS = [500, 150, 300, 400];
+var S_COSTS = [500, 150, 150, 400];
 var S_DESC  = [
-  "Unlocks advanced research",
+  "Better recipes: +5 satisfaction each (max 4)",
   "Faster production (-8f per worker hired)",
-  "Lv1: Auto-reorder  |  Lv2: Uses market deals  |  Lv3: +15% discount",
+  "Auto-reorders. 2nd: market deals. 3rd: 15% off",
   "Faster auto-sales (-8f per rep hired)"
 ];
 
@@ -132,6 +139,45 @@ var custSat      = 50;    // 0-100
 var eventActive = false;
 var tEvent      = 0;
 var EVENT_DUR   = 3600; // 2 min @ 30fps
+
+// ── SURPRISE EVENTS ───────────────────────────────────
+// 0=none  1=heat wave  2=rival price cut  3=supplier sale
+var miniEvent = 0;
+var tMini     = 0;      // frames left in the current surprise
+var tNextMini = 1200;   // frames until the next surprise (first one after 40s)
+var MINI_DUR  = 600;    // a surprise lasts 20 seconds
+var MINI_GAP_MIN = 1500; // 50 sec
+var MINI_GAP_MAX = 3000; // 100 sec
+
+// ── GOALS ─────────────────────────────────────────────
+// kind: sold=cans sold, earned=money earned from soda, mg=managers,
+//       staff=people hired, bld=building level, eq=carbonation level, sat=satisfaction
+var GOALS = [
+  {text:"Sell 10 cans",              kind:"sold",   n:10,   reward:25},
+  {text:"Hire a Manager",            kind:"mg",     n:1,    reward:50},
+  {text:"Sell 50 cans",              kind:"sold",   n:50,   reward:100},
+  {text:"Earn $500 from soda",       kind:"earned", n:500,  reward:150},
+  {text:"Upgrade to the Garage",     kind:"bld",    n:1,    reward:200},
+  {text:"Hire 3 staff",              kind:"staff",  n:3,    reward:150},
+  {text:"Upgrade the Carbonation",   kind:"eq",     n:1,    reward:250},
+  {text:"Sell 200 cans",             kind:"sold",   n:200,  reward:400},
+  {text:"Reach 80% satisfaction",    kind:"sat",    n:80,   reward:300},
+  {text:"Build the Local Workshop",  kind:"bld",    n:2,    reward:600},
+  {text:"Earn $5000 from soda",      kind:"earned", n:5000, reward:1000},
+  {text:"Build the Bottling Plant",  kind:"bld",    n:3,    reward:2000},
+  {text:"Sell 1000 cans",            kind:"sold",   n:1000, reward:2500},
+  {text:"Build the Mega Factory",    kind:"bld",    n:4,    reward:5000}
+];
+var goalIdx     = 0;   // which goal you are on
+var totalSold   = 0;   // cans sold in the whole game
+var totalEarned = 0;   // money earned from soda in the whole game
+
+// ── RESTOCK BUTTON ────────────────────────────────────
+var RESTOCK_CANS = 20;  // RESTOCK buys enough ingredients for this many cans
+
+// ── SAVING (web page only; Code.org has no storage) ───
+var SAVE_KEY   = "soda-tycoon-save-v1";
+var saveExists = false;
 
 // ── NOTIFICATIONS ─────────────────────────────────────
 var notifMsg = "";
@@ -228,6 +274,7 @@ function initGame() {
     tbR.push(randomNumber(5, 15));
     tbSpd.push(0.25 + randomNumber(0, 40) / 100.0);
   }
+  saveExists = hasSave();
   // Pick random tagline for this session
   selectedTagline = TAGLINES[randomNumber(0, TAGLINES.length - 1)];
 }
@@ -308,27 +355,44 @@ function showNotif(msg) {
 }
 
 // Flat button with Sierra 3D-beveled border
+// Pick a font by name. On the web page this uses the fonts the page loads;
+// on Code.org an unknown font just falls back to the normal one.
+function setFont(name) {
+  if (typeof textFont === "function") textFont(name);
+}
+
+// One colour channel (0-255) out of a "#RRGGBB" colour: i is 1, 3 or 5
+function hexPart(c, i) {
+  return parseInt(c.substring(i, i + 2), 16);
+}
+
+function isHex(c) {
+  return typeof c === "string" && c.charAt(0) === "#" && c.length === 7;
+}
+
+// fill() with a darker (k below 1) version of a "#RRGGBB" colour
+function fillShade(c, k) {
+  if (!isHex(c)) { fill(c); return; }
+  fill(Math.floor(hexPart(c, 1) * k), Math.floor(hexPart(c, 3) * k), Math.floor(hexPart(c, 5) * k));
+}
+
+// True for pale colours, which need dark words on top
+function isLight(c) {
+  if (!isHex(c)) return false;
+  return (hexPart(c, 1) * 299 + hexPart(c, 3) * 587 + hexPart(c, 5) * 114) / 1000 > 175;
+}
+
+// Chunky rounded button with a darker "lip" underneath
 function drawBtn(x, y, w, h, label, col) {
   if (col === undefined) col = C_LGRAY;
-  // Drop shadow
-  fill(C_DGRAY);
+  var lip = h >= 26 ? 4 : 2;
+  var r = Math.min(9, Math.floor(h / 3));
   noStroke();
-  rect(x+2, y+2, w, h);
-  // Face
+  fillShade(col, 0.68);
+  rect(x, y + lip, w, h, r);
   fill(col);
-  rect(x, y, w, h);
-  // Light edge top-left
-  stroke(C_WHITE);
-  strokeWeight(1);
-  line(x, y+h-1, x, y);
-  line(x, y, x+w-1, y);
-  // Dark edge bottom-right
-  stroke(C_BLACK);
-  line(x+w, y, x+w, y+h);
-  line(x, y+h, x+w, y+h);
-  noStroke();
-  // Label
-  fill(C_WHITE);
+  rect(x, y, w, h, r);
+  fill(isLight(col) ? C_BLACK : C_WHITE);
   textSize(10);
   textAlign(CENTER, CENTER);
   text(label, x+w/2, y+h/2+1);
@@ -337,29 +401,21 @@ function drawBtn(x, y, w, h, label, col) {
 // Large nav button with squish animation
 function drawNavBtn(idx, x, y, w, h, label, col) {
   var sf = squish[idx];
-  var ax = x, ay = y, aw = w, ah = h;
-  if (sf > 8)     { ax+=3; ay+=3; aw-=6; ah-=6; }
-  else if (sf > 0){ ax-=2; ay-=2; aw+=4; ah+=4; }
-  // Shadow
-  fill(C_BLACK);
+  var press = sf > 8 ? 3 : 0;      // pushed down just after a click
   noStroke();
-  rect(ax+4, ay+4, aw, ah);
-  // Face
+  fillShade(col, 0.68);
+  rect(x, y + 4, w, h, 10);
   fill(col);
-  rect(ax, ay, aw, ah, 3);
-  // 3D edges
-  stroke(C_WHITE);
-  strokeWeight(2);
-  line(ax, ay+ah, ax, ay); line(ax, ay, ax+aw, ay);
-  stroke(C_DGRAY);
-  strokeWeight(1);
-  line(ax+aw, ay+1, ax+aw, ay+ah); line(ax+1, ay+ah, ax+aw, ay+ah);
-  noStroke();
-  // Label
+  rect(x, y + press, w, h, 10);
+  // soft shine along the top
+  fill(255, 255, 255, 38);
+  rect(x + 6, y + press + 4, w - 12, 8, 4);
   fill(C_WHITE);
-  textSize(11);
+  setFont(FONT_TITLE);
+  textSize(13);
   textAlign(CENTER, CENTER);
-  text(label, ax+aw/2, ay+ah/2+1);
+  text(label, x+w/2, y+press+h/2+1);
+  setFont(FONT_BODY);
 }
 
 function wasClicked(x, y, w, h) {
@@ -371,41 +427,44 @@ function wasClicked(x, y, w, h) {
 // Sierra-style dialog box with built-in BACK button in title bar.
 // Returns y of inner content start.
 function drawDialog(x, y, w, h, title) {
-  // Shadow
-  fill(C_BLACK); noStroke(); rect(x+5, y+5, w, h);
-  // Box body
-  fill(C_LGRAY); rect(x, y, w, h);
-  // Title bar
-  fill(C_BLUE); rect(x, y, w, 24);
-  // Back button inside title bar (left side)
-  fill(C_DGRAY); noStroke(); rect(x+3, y+3, 58, 18, 2);
-  stroke(C_WHITE); strokeWeight(1);
-  line(x+3, y+21, x+3, y+3); line(x+3, y+3, x+61, y+3);
-  stroke("#333333"); strokeWeight(1);
-  line(x+61, y+3, x+61, y+21); line(x+3, y+21, x+61, y+21);
   noStroke();
-  fill(C_WHITE); textSize(9); textAlign(CENTER, CENTER);
-  text("◄ BACK", x+32, y+12);
-  if (wasClicked(x+3, y+3, 58, 18)) {
+  // Soft shadow, then the white card
+  fill(0, 0, 0, 90); rect(x+3, y+6, w, h, 12);
+  fill("#f4f7fc"); rect(x, y, w, h, 12);
+  // Title bar (rounded on top, square where it meets the card)
+  fill(C_BLUE); rect(x, y, w, 26, 12); rect(x, y+14, w, 12);
+  // Back button inside title bar (left side)
+  fill(C_WHITE); rect(x+5, y+4, 56, 18, 9);
+  fill(C_BLACK); textSize(9); textAlign(CENTER, CENTER);
+  text("◄ BACK", x+33, y+13);
+  if (wasClicked(x+3, y+3, 60, 20)) {
     gScreen = "MAIN"; fuseSel1 = -1; fuseSel2 = -1;
   }
-  // Title text — starts right of the back button
-  fill(C_WHITE); textSize(11); textAlign(LEFT, CENTER);
-  text(title, x+70, y+12);
-  // Inner content area
-  fill("#DDDDDD"); rect(x+4, y+27, w-8, h-31);
+  // Title text: starts right of the back button
+  fill(C_WHITE); setFont(FONT_TITLE); textSize(13); textAlign(LEFT, CENTER);
+  text(title, x+70, y+13);
+  setFont(FONT_BODY);
   return y + 32; // content start y
 }
 
 // Status bar — drawn on every screen, always on top
 function drawStatusBar() {
-  fill(C_BLACK); noStroke(); rect(0, 0, 400, 28);
-  fill(C_BYELLOW); textSize(10); textAlign(LEFT, CENTER);
-  text("💰 " + fmt(cash), 8, 14);
-  fill(C_WHITE); textAlign(CENTER, CENTER);
-  text("🥤  S O D A   T Y C O O N", 200, 14);
-  fill(C_BCYAN); textAlign(RIGHT, CENTER);
-  text("CANS: " + Math.floor(sodaCans), 394, 14);
+  var cashStr = "💰 " + fmt(cash);
+  var canStr  = "CANS: " + Math.floor(sodaCans);
+  noStroke();
+  fill(C_BLACK); rect(0, 0, 400, 28);
+  // Cash and cans sit in white pills
+  fill(C_WHITE);
+  rect(5, 5, 18 + cashStr.length * 6, 18, 9);
+  rect(395 - (14 + canStr.length * 6), 5, 14 + canStr.length * 6, 18, 9);
+  textSize(10);
+  fill(C_BLACK); textAlign(LEFT, CENTER);
+  text(cashStr, 11, 14);
+  fill(C_BLUE); textAlign(RIGHT, CENTER);
+  text(canStr, 388, 14);
+  fill(C_WHITE); setFont(FONT_TITLE); textSize(14); textAlign(CENTER, CENTER);
+  text("SODA TYCOON", 200, 14);
+  setFont(FONT_BODY);
 }
 
 // Back button is now built into drawDialog's title bar.
@@ -431,7 +490,7 @@ function drawBubbles() {
   noStroke();
   for (var i = 0; i < NUM_BUBBLES; i++) {
     if (bY[i] < 30 || bY[i] > 210) continue;
-    fill(eventActive ? "#FF55FF" : "#88CCFF");
+    if (eventActive) fill(255, 85, 255, 200); else fill(136, 204, 255, 170);
     ellipse(bX[i], bY[i], bR[i]*2, bR[i]*2);
     fill(C_WHITE);
     ellipse(bX[i]-bR[i]/3, bY[i]-bR[i]/3, bR[i]/2+1, bR[i]/2+1);
@@ -453,6 +512,13 @@ function drawScene() {
     fill(sky[0], sky[1], sky[2]);
   }
   noStroke(); rect(0, 28, 400, 100);
+  // The sky gets lighter toward the horizon
+  if (!eventActive) {
+    for (var sb = 1; sb <= 5; sb++) {
+      fill(Math.min(255, sky[0] + sb * 9), Math.min(255, sky[1] + sb * 9), Math.min(255, sky[2] + sb * 10));
+      rect(0, 28 + sb * 16, 400, 100 - sb * 16);
+    }
+  }
 
   // ── Stars ────────────────────────────────────────────
   if (!eventActive && t > 0.70) {
@@ -470,7 +536,9 @@ function drawScene() {
     var low   = t < 0.13 || t > 0.62;
     var sSize = low ? 30 : 20;
     var sG    = low ? 90 : 238;
-    fill(255, Math.floor(sG / 2), 0); noStroke();
+    noStroke();
+    fill(255, 210, 90, 45); ellipse(sX, sY, sSize + 40, sSize + 40);   // glow
+    fill(255, Math.floor(sG / 2), 0);
     ellipse(sX, sY, sSize + 14, sSize + 14);
     fill(255, sG, low ? 10 : 0); ellipse(sX, sY, sSize, sSize);
     fill(255, 255, 200); ellipse(sX, sY, Math.floor(sSize/2), Math.floor(sSize/2));
@@ -483,7 +551,9 @@ function drawScene() {
     var mY = 118 - 82 * Math.sin(Math.PI * mT);
     fill(150, 150, 128); noStroke(); ellipse(mX, mY, 30, 30);
     fill(228, 226, 198); ellipse(mX, mY, 22, 22);
-    fill(sky[0], sky[1], sky[2]); ellipse(mX + 7, mY - 2, 18, 18);
+    var mb = Math.max(0, Math.min(5, Math.floor((mY - 28) / 16)));  // sky band behind the moon
+    fill(Math.min(255, sky[0] + mb * 9), Math.min(255, sky[1] + mb * 9), Math.min(255, sky[2] + mb * 10));
+    ellipse(mX + 7, mY - 2, 18, 18);
   }
 
   // ── Clouds ───────────────────────────────────────────
@@ -498,23 +568,35 @@ function drawScene() {
     noStroke(); ellipse(374, 50, 26, 26);
   }
 
-  // ── Ground ───────────────────────────────────────────
-  fill(C_DIRT); noStroke(); rect(0, 128, 400, 82);
-  fill(C_GRASS); rect(0, 124, 400, 8);
-
-  // ── Far background buildings ─────────────────────────
-  fill("#334488"); noStroke();
-  rect(220, 72, 48, 58); rect(280, 62, 38, 68); rect(332, 76, 44, 54);
-  fill("#223377"); rect(230, 62, 18, 20); rect(290, 52, 16, 22);
-  if (t > 0.67) {
-    var litNow = t >= 0.73 || (gFrame % 5 < 4);
-    if (litNow) {
-      fill(255, 180, 0); noStroke();
-      rect(226, 82, 10, 10); rect(240, 82, 10, 10);
-      rect(286, 74, 10, 10); rect(302, 74, 10, 10);
-      rect(338, 86, 10, 10); rect(354, 86, 10, 10);
+  // ── City skyline ─────────────────────────────────────
+  var TW_X = [206, 240, 268, 306, 336, 378];
+  var TW_W = [30,  24,  34,  26,  38,  22];
+  var TW_H = [58,  40,  76,  50,  66,  38];
+  var night = t > 0.67;
+  noStroke();
+  for (var tw = 0; tw < TW_X.length; tw++) {
+    var twTop = 128 - TW_H[tw];
+    fill("#27375f"); rect(TW_X[tw], twTop, TW_W[tw], TW_H[tw], 2);
+    fill("#34497c"); rect(TW_X[tw], twTop, 4, TW_H[tw], 2);          // lit edge
+    // windows: some glow at night
+    for (var wy = twTop + 6; wy < 120; wy += 9) {
+      for (var wx = TW_X[tw] + 7; wx < TW_X[tw] + TW_W[tw] - 5; wx += 7) {
+        var lit = night && ((wx * 7 + wy * 13 + tw) % 5 < 3);
+        fill(lit ? "#ffd166" : "#3f578f");
+        rect(wx, wy, 4, 5);
+      }
     }
   }
+  // antenna with a blinking light on the tallest tower
+  fill("#34497c"); rect(284, 40, 2, 12);
+  fill(gFrame % 40 < 20 ? "#ff6b5e" : "#7a2a2a"); ellipse(285, 39, 4, 4);
+
+  // ── Ground ───────────────────────────────────────────
+  fill(C_DIRT); noStroke(); rect(0, 128, 400, 82);
+  fill("#b07e4f"); rect(0, 158, 400, 18);      // the path the customers walk
+  fill("#84572f"); rect(0, 198, 400, 12);      // darker front edge
+  fill(C_GRASS); rect(0, 124, 400, 8);
+  fill("#8fe39c"); rect(0, 124, 400, 2);
 
   // ── WAREHOUSE (whLevel 1-3, extends behind stand) ────
   if (whLevel > 0) {
@@ -586,6 +668,9 @@ function drawScene() {
   // ── Window glass ─────────────────────────────────────
   fill(t > 0.65 ? "#FFAA44" : "#88BBEE"); noStroke();
   rect(22, 90, 50, 38);
+
+  // glass shine
+  fill(255, 255, 255, 50); rect(27, 94, 7, 30); rect(37, 94, 3, 30);
 
   // ── STAFF IN WINDOW ───────────────────────────────────
   var totalStaff = staff.sc + staff.wo + staff.mg + staff.sr;
@@ -700,7 +785,7 @@ function updateCusts() {
 
 function drawCusts() {
   var mood = "😊";
-  if (sodaPrice > 5.5) mood = "😠";
+  if (priceRatio() > 1.3) mood = "😠";
   else if (sodaCans === 0) mood = "⏳";
 
   noStroke();
@@ -708,8 +793,10 @@ function drawCusts() {
     var cx = cX[i];
     if (cx < 90 || cx > 405) continue;
 
+    // Shadow on the ground
+    fill(0, 0, 0, 45); ellipse(cx, CUST_Y+19, 17, 5);
     // Body
-    fill(cCol[i % 5]); rect(cx-5, CUST_Y-4, 10, 14, 2);
+    fill(cCol[i % 5]); rect(cx-5, CUST_Y-4, 10, 14, 3);
     // Head
     fill("#FFCC99"); ellipse(cx, CUST_Y-11, 13, 13);
     // Eyes
@@ -752,6 +839,190 @@ function missingIngredient() {
   return "";
 }
 
+// Frames between sales: each sales rep takes off 8. A heat wave halves it.
+function saleSpeed() {
+  var s = Math.max(20, saleInterval - staff.sr * 8);
+  if (miniEvent === 1) s = Math.floor(s / 2);
+  return s;
+}
+
+// 1 = selling at the normal price, 2 = twice the normal price
+function priceRatio() {
+  return sodaPrice / R_PRICES[flavor];
+}
+
+// Where satisfaction is heading: cheap soda, scientists and ads push it up,
+// expensive soda pushes it down
+function satTarget() {
+  var t = 50 + (1 - priceRatio()) * 80 + staff.sc * 5;
+  if (mktCampaign === 1) t += 10;
+  if (mktCampaign === 2) t += 25;
+  return Math.max(5, Math.min(100, t));
+}
+
+// Ingredients cost half during a supplier sale
+function priceMult() {
+  return miniEvent === 3 ? 0.5 : 1;
+}
+
+// Cost to top up for RESTOCK_CANS cans of the active flavor.
+// restock(true) also puts the ingredients in the backpack.
+function restock(apply) {
+  var amts = R_AMTS[flavor];
+  var maxStor = 100 + whLevel * 150;
+  var cost = 0;
+  for (var i = 0; i < INV_KEYS.length; i++) {
+    var k = INV_KEYS[i];
+    var need = Math.min(amts[i] * RESTOCK_CANS, maxStor) - inv[k];
+    if (need > 0) {
+      cost += need * INV_PRICES[i] * priceMult();
+      if (apply) inv[k] += need;
+    }
+  }
+  return Math.round(cost * 100) / 100;
+}
+
+// True when hiring one more of this kind of staff would change nothing
+function hireMaxed(i) {
+  if (i === 0) return staff.sc >= 4;
+  if (i === 1) return prodInterval - staff.wo * 8 <= 15;
+  if (i === 2) return staff.mg >= 3;
+  return saleInterval - staff.sr * 8 <= 20;
+}
+
+// ── goals ──
+function goalValue(g) {
+  if (g.kind === "sold")   return totalSold;
+  if (g.kind === "earned") return Math.floor(totalEarned);
+  if (g.kind === "mg")     return staff.mg;
+  if (g.kind === "staff")  return staff.sc + staff.wo + staff.mg + staff.sr;
+  if (g.kind === "bld")    return bldLevel;
+  if (g.kind === "eq")     return eqLevel;
+  if (g.kind === "sat")    return Math.floor(custSat);
+  return 0;
+}
+
+function updateGoals() {
+  if (goalIdx >= GOALS.length) return;
+  var g = GOALS[goalIdx];
+  if (goalValue(g) >= g.n) {
+    cash += g.reward;
+    goalIdx++;
+    showNotif("GOAL DONE: " + g.text + "!  +" + fmt(g.reward));
+  }
+}
+
+// ── surprise events ──
+function startMiniEvent() {
+  var pick = randomNumber(1, 5);
+  tNextMini = randomNumber(MINI_GAP_MIN, MINI_GAP_MAX);
+  if (pick === 1) {
+    miniEvent = 1; tMini = MINI_DUR;
+    showNotif("HEAT WAVE! Twice the customers for 20 seconds!");
+  } else if (pick === 2) {
+    miniEvent = 2; tMini = MINI_DUR;
+    showNotif("A rival cut prices! Pricey soda sells half as fast.");
+  } else if (pick === 3) {
+    miniEvent = 3; tMini = MINI_DUR;
+    showNotif("SUPPLIER SALE! Ingredients half price for 20 seconds!");
+  } else if (pick === 4) {
+    var n = Math.min(sodaCans, 8);
+    if (n > 0) {
+      var busCash = n * sodaPrice;
+      sodaCans -= n; cash += busCash; dailyProfit += busCash;
+      totalSold += n; totalEarned += busCash;
+      showNotif("A school bus stopped! Sold " + n + " cans at once: +" + fmt(busCash));
+    } else {
+      custSat = Math.max(5, custSat - 5);
+      showNotif("A school bus stopped, but you had no soda!");
+    }
+  } else {
+    var tip = 10 + bldLevel * 15;
+    cash += tip;
+    showNotif("A happy customer left a tip! +" + fmt(tip));
+  }
+}
+
+function updateMiniEvents() {
+  if (eventActive) return;            // no surprises during a SUPERNOVA
+  if (miniEvent === 0) {
+    tNextMini--;
+    if (tNextMini <= 0) startMiniEvent();
+  } else {
+    tMini--;
+    if (tMini <= 0) miniEvent = 0;
+  }
+}
+
+// ── saving ──
+function canSave() {
+  return typeof localStorage !== "undefined" && typeof JSON !== "undefined";
+}
+
+function hasSave() {
+  if (!canSave()) return false;
+  try { return localStorage.getItem(SAVE_KEY) !== null; } catch (e) { return false; }
+}
+
+function saveGame() {
+  if (!canSave()) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      cash: cash, sodaCans: sodaCans, sodaPrice: sodaPrice, inv: inv, flavor: flavor,
+      rare: rare, staff: staff, bldLevel: bldLevel, eqLevel: eqLevel, whLevel: whLevel,
+      prodInterval: prodInterval, custSat: custSat, mktPrices: mktPrices,
+      goalIdx: goalIdx, totalSold: totalSold, totalEarned: totalEarned
+    }));
+    saveExists = true;
+  } catch (e) { /* storage full or blocked: play on without saving */ }
+}
+
+function num(v, fallback) {
+  return typeof v === "number" && v === v ? v : fallback;
+}
+
+function loadGame() {
+  if (!canSave()) return;
+  try {
+    var d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!d) return;
+    cash = num(d.cash, cash); sodaCans = num(d.sodaCans, 0);
+    bldLevel = Math.max(0, Math.min(4, num(d.bldLevel, 0)));
+    eqLevel  = Math.max(0, Math.min(3, num(d.eqLevel, 0)));
+    whLevel  = Math.max(0, Math.min(3, num(d.whLevel, 0)));
+    prodInterval = num(d.prodInterval, 120);
+    custSat = Math.max(5, Math.min(100, num(d.custSat, 50)));
+    flavor = num(d.flavor, 0);
+    if (flavor < 0 || flavor >= R_NAMES.length || bldLevel < R_UNLOCK[flavor]) flavor = 0;
+    sodaPrice = num(d.sodaPrice, R_PRICES[flavor]);
+    var i;
+    for (i = 0; i < INV_KEYS.length; i++) {
+      if (d.inv) inv[INV_KEYS[i]] = num(d.inv[INV_KEYS[i]], 0);
+      if (d.mktPrices) mktPrices[i] = num(d.mktPrices[i], INV_PRICES[i]);
+    }
+    for (i = 0; i < 4; i++) {
+      if (d.rare) rare[i] = num(d.rare[i], 0);
+      if (d.staff) staff[S_KEYS[i]] = num(d.staff[S_KEYS[i]], 0);
+    }
+    goalIdx = num(d.goalIdx, 0);
+    totalSold = num(d.totalSold, 0); totalEarned = num(d.totalEarned, 0);
+  } catch (e) { /* a broken save: start fresh */ }
+}
+
+// Start over: wipe the save and put everything back to the beginning
+function newGame() {
+  if (canSave()) { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } }
+  saveExists = false;
+  cash = 500; sodaCans = 0; sodaPrice = 2.50; dailyProfit = 0; salesCount = 0;
+  inv = {cw:20, su:20, ca:20, cs:10, ds:0, ci:0, os:0, lj:0, ss:0};
+  flavor = 0; rare = [0,0,0,0]; staff = {sc:0, wo:0, mg:0, sr:0};
+  bldLevel = 0; eqLevel = 0; whLevel = 0; prodInterval = 120; custSat = 50;
+  for (var i = 0; i < INV_PRICES.length; i++) mktPrices[i] = INV_PRICES[i];
+  mktCampaign = 0; tMktCampaign = 0; eventActive = false;
+  miniEvent = 0; tNextMini = 1200; tAllowance = TIMER_15;
+  goalIdx = 0; totalSold = 0; totalEarned = 0;
+}
+
 // Frames between cans: each worker takes off 8.
 // (Each carbonation upgrade lowers prodInterval itself by 20.)
 function prodSpeed() {
@@ -761,9 +1032,13 @@ function prodSpeed() {
 function updateSceneDesc() {
   if (eventActive) { sceneDesc = "SUPERNOVA EVENT! 5x prices, 3x speed — hurry!"; return; }
   var missing = missingIngredient();
-  if (missing !== "") { sceneDesc = "Out of " + missing + "! Buy more to keep making soda."; return; }
+  if (missing !== "") { sceneDesc = "Out of " + missing + "! Press RESTOCK."; return; }
+  var secs = Math.ceil(tMini / 30);
+  if (miniEvent === 1) { sceneDesc = "HEAT WAVE! Twice the customers for " + secs + "s"; return; }
+  if (miniEvent === 2) { sceneDesc = "Rival price cut! Pricey soda sells slow for " + secs + "s"; return; }
+  if (miniEvent === 3) { sceneDesc = "SUPPLIER SALE! Half-price ingredients for " + secs + "s"; return; }
   if (sodaCans === 0) { sceneDesc = "No cans ready yet. The factory is making more!"; return; }
-  if (sodaPrice > 5.5) { sceneDesc = "Prices are too high. Customers are walking away!"; return; }
+  if (priceRatio() > 1.3) { sceneDesc = "Prices are too high. Customers are walking away!"; return; }
   if (custSat > 80) { sceneDesc = "Customers love " + R_NAMES[flavor] + "! The line is packed!"; return; }
   if (dailyProfit > 25) { sceneDesc = "Sales are rolling in. Business is booming!"; return; }
   sceneDesc = "Just another day at the " + BLD_NAMES[bldLevel] + ".";
@@ -771,9 +1046,6 @@ function updateSceneDesc() {
 
 function drawDescBar() {
   fill(C_BLACK); noStroke(); rect(0, 210, 400, 30);
-  stroke(C_DGRAY); strokeWeight(1);
-  line(0, 210, 400, 210); line(0, 240, 400, 240);
-  noStroke();
   fill(C_BGREEN); textSize(9); textAlign(LEFT, CENTER);
   text(sceneDesc, 8, 225);
 }
@@ -819,7 +1091,7 @@ function updateGame() {
   if (tProd >= pSpeed) { tProd = 0; tryProduce(); }
 
   // Sales
-  var sSpeed = Math.max(20, saleInterval - staff.sr * 8);
+  var sSpeed = saleSpeed();
   if (eventActive) sSpeed = Math.max(7, Math.floor(sSpeed/3));
   tSale++;
   if (tSale >= sSpeed) { tSale = 0; trySell(); }
@@ -844,6 +1116,10 @@ function updateGame() {
   }
 
   if (tNotif > 0) tNotif--;
+
+  updateMiniEvents();
+  updateGoals();
+  if (gFrame % 150 === 0) saveGame();   // save every 5 seconds
 
   // Cheat code: type "showmemoney" for $100,000
   var lastKey = "";
@@ -892,12 +1168,18 @@ function tryProduce() {
 }
 
 function trySell() {
-  if (sodaCans <= 0) return;
+  // A customer who finds no soda goes away unhappy
+  if (sodaCans <= 0) { custSat = Math.max(5, custSat - 0.5); return; }
   var mktBonus = mktCampaign===2 ? 1.5 : (mktCampaign===1 ? 1.2 : 1.0);
-  var demand = Math.min(0.95, (2.0/sodaPrice) * (custSat/100) * mktBonus);
+  // Twice the normal price means a quarter of the buyers
+  var ratio = priceRatio();
+  var demand = Math.min(0.95, 0.8 * (custSat/100) * mktBonus / (ratio * ratio));
+  if (miniEvent === 2 && ratio > 1) demand = demand * 0.5;   // rival price cut
   if (Math.random() < demand) {
     var price = eventActive ? sodaPrice * 5 : sodaPrice;
     cash += price; dailyProfit += price; sodaCans--;
+    totalSold++; totalEarned += price;
+    custSat += (satTarget() - custSat) * 0.05;   // drift toward the target
     salesCount++; coinTimer = 12;
     if (eventActive && salesCount % 10 === 0) {
       var bonus = 50 + bldLevel * 25;
@@ -909,7 +1191,8 @@ function trySell() {
 function fluctuateMarket() {
   for (var i = 0; i < INV_KEYS.length; i++) {
     var delta = randomNumber(-20, 20) / 100.0;
-    mktPrices[i] = Math.max(0.05, mktPrices[i] * (1 + delta));
+    mktPrices[i] = mktPrices[i] * (1 + delta);
+    mktPrices[i] = Math.max(INV_PRICES[i] * 0.5, Math.min(INV_PRICES[i] * 1.5, mktPrices[i]));
     mktPrices[i] = Math.round(mktPrices[i] * 100) / 100;
   }
 }
@@ -922,13 +1205,14 @@ function autoReorder() {
   var maxStor   = 100 + whLevel * 150;
   // More managers = restock earlier (20% at Lv1, up to 30% at Lv3)
   var threshold = Math.floor(maxStor * (0.15 + staff.mg * 0.05));
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < INV_KEYS.length; i++) {
+    if (R_AMTS[flavor][i] === 0) continue;   // only what the active flavor uses
     var k    = INV_KEYS[i];
     var room = maxStor - inv[k];
     if (inv[k] >= threshold || room <= 0) continue;
     var orderAmt = Math.min(10, room);
     // Lv2+: use market price when it's cheaper than store price
-    var unitPrice = INV_PRICES[i];
+    var unitPrice = INV_PRICES[i] * priceMult();
     if (staff.mg >= 2 && mktPrices[i] < unitPrice) unitPrice = mktPrices[i];
     // Lv3+: 15% volume discount on top of best price
     if (staff.mg >= 3) unitPrice = unitPrice * 0.85;
@@ -970,7 +1254,7 @@ function updateTitle() {
 }
 
 function drawTitle() {
-  background("#050012");
+  background(C_BLACK);
 
   // ── Starfield ─────────────────────────────────────
   var TSX = [18,52,88,115,148,170,200,238,262,285,315,345,372,390,
@@ -1007,14 +1291,15 @@ function drawTitle() {
 
   // ── "SODA TYCOON" title (EGA drop-shadow style) ───
   // Shadow pass
-  fill(C_BLACK); textSize(64); textAlign(CENTER, CENTER);
-  text("SODA",   202, 118);
-  text("TYCOON", 202, 183);
+  setFont(FONT_TITLE); textSize(66); textAlign(CENTER, CENTER);
+  fill("#b07d00"); text("SODA",   200, 121);
+  fill("#1a4fb8"); text("TYCOON", 200, 186);
   // Colour pass
   fill(C_BYELLOW);
   text("SODA",   200, 116);
-  fill(C_BCYAN);
+  fill(C_BLUE);
   text("TYCOON", 200, 181);
+  setFont(FONT_BODY);
 
   // ── Decorative bubble row ─────────────────────────
   noStroke();
@@ -1027,47 +1312,84 @@ function drawTitle() {
   }
 
   // ── Tagline Sierra dialog box ──────────────────────
-  fill(C_BLACK); noStroke(); rect(33, 227, 344, 48, 5); // shadow
-  fill(C_WHITE); stroke(C_BLUE); strokeWeight(3);
-  rect(30, 224, 344, 48, 5);
   noStroke();
+  fill("#cdd6e4"); rect(28, 229, 344, 46, 14); // lip
+  fill(C_WHITE);   rect(28, 224, 344, 46, 14);
   fill(C_BLUE); textSize(10); textAlign(CENTER, CENTER);
-  text(selectedTagline, 202, 248);
+  text(selectedTagline, 200, 247);
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.3", 200, 286);
+  text("v1.5", 200, 286);
 
   // ── START button (pulsing) ────────────────────────
-  drawBtn(112, 302, 176, 44, "▶   START GAME", pulse ? C_GREEN : "#006600");
-  if (wasClicked(112, 302, 176, 44)) gScreen = "MAIN";
+  drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
+  if (wasClicked(112, 302, 176, 44)) {
+    if (saveExists) loadGame();
+    gScreen = "MAIN";
+  }
 
-  // Prompt text
-  fill(pulse ? C_LGRAY : C_DGRAY); textSize(9); textAlign(CENTER, CENTER);
-  text("click to begin your fizzy fortune", 200, 362);
+  if (saveExists) {
+    // A saved game was found: offer to start over instead
+    drawBtn(150, 356, 100, 22, "NEW GAME", C_DGRAY);
+    if (wasClicked(150, 356, 100, 22)) { newGame(); gScreen = "MAIN"; }
+  } else {
+    fill(pulse ? C_LGRAY : C_DGRAY); textSize(9); textAlign(CENTER, CENTER);
+    text("click to begin your fizzy fortune", 200, 362);
+  }
 }
 
 // ====================================================
 // SCREEN: MAIN
 // ====================================================
 
+// The current goal, across the top of the scene
+function drawGoalStrip() {
+  noStroke(); fill(15, 21, 34, 215); rect(4, 31, 392, 16, 8);
+  textSize(9);
+  if (goalIdx >= GOALS.length) {
+    fill(C_BYELLOW); textAlign(CENTER, CENTER);
+    text("🏆 ALL GOALS DONE! You are a true SODA TYCOON!", 200, 39);
+    return;
+  }
+  var g = GOALS[goalIdx];
+  fill(C_WHITE); textAlign(LEFT, CENTER);
+  text("🎯 GOAL: " + g.text + "  (" + Math.min(goalValue(g), g.n) + "/" + g.n + ")", 11, 39);
+  fill(C_BYELLOW); textAlign(RIGHT, CENTER);
+  text("Reward " + fmt(g.reward), 389, 39);
+}
+
+// One click buys what the active flavor needs for RESTOCK_CANS cans
+function drawRestockBtn() {
+  var cost = restock(false);
+  drawBtn(292, 214, 104, 22, cost > 0 ? "RESTOCK " + fmt(cost) : "STOCKED ✓", cost > 0 ? C_BLUE : C_DGRAY);
+  if (!wasClicked(292, 214, 104, 22)) return;
+  if (cost <= 0) showNotif("You already have enough for " + RESTOCK_CANS + " cans!");
+  else if (cash >= cost) {
+    cash -= cost; restock(true);
+    showNotif("Restocked for " + RESTOCK_CANS + " cans of " + R_NAMES[flavor] + "!");
+  } else showNotif("Need " + fmt(cost) + " to restock! Try BUY THINGS for less.");
+}
+
 function drawMain() {
   background(C_BLACK);
   drawScene();
   drawCusts();
+  drawGoalStrip();
   drawDescBar();
+  drawRestockBtn();
 
   // Nav button grid — 3 rows × 2 columns
-  var bw = 186, bh = 50;
+  var bw = 186, bh = 44;
   var NAV_LABELS = [
     "📊 MANAGE STORE", "🎒 THE BACKPACK",
     "🛒 BUY THINGS",   "🤝 TRADE RESOURCES",
     "💼 HIRE STAFF",   "🚀 UPGRADE BUILDINGS"
   ];
   var NAV_COLORS = [
-    C_BLUE,    "#446622",
-    "#AA5500", "#550077",
-    "#AA2200", "#004488"
+    C_BLUE,    C_GREEN,
+    "#ff8f1f", "#8e4dff",
+    C_RED,     C_CYAN
   ];
   var xs = [8, 206, 8, 206, 8, 206];
   var ys = [243, 243, 298, 298, 353, 353];
@@ -1081,8 +1403,6 @@ function drawMain() {
     }
   }
 
-  // Timer info strip (bottom of buttons area)
-  fill(C_BLACK); noStroke(); rect(0, 398, 400, 2);
 
   // Event neon border
   if (eventActive) {
@@ -1112,14 +1432,17 @@ function drawStore() {
   // ── Price control ────────────────────────────────
   fill(C_BLACK); textSize(10); textAlign(LEFT, TOP);
   text("RETAIL PRICE:", bx, cy+3);
-  fill(C_BYELLOW); textSize(15); textAlign(CENTER, TOP);
+  fill(C_BLUE); textSize(15); textAlign(CENTER, TOP);
   text(fmt(sodaPrice), 195, cy+1);
   drawBtn(280, cy, 28, 22, "-", C_RED);
   drawBtn(314, cy, 28, 22, "+", C_BGREEN);
   if (wasClicked(280, cy, 28, 22) && sodaPrice > 0.50)
     sodaPrice = Math.round((sodaPrice-0.25)*100)/100;
-  if (wasClicked(314, cy, 28, 22))
-    sodaPrice = Math.round((sodaPrice+0.25)*100)/100;
+  if (wasClicked(314, cy, 28, 22)) {
+    if (sodaPrice + 0.25 <= R_PRICES[flavor] * PRICE_MAX_X)
+      sodaPrice = Math.round((sodaPrice+0.25)*100)/100;
+    else showNotif("That is the highest price customers will even look at!");
+  }
   cy += 27;
 
   // ── Stats ────────────────────────────────────────
@@ -1141,7 +1464,7 @@ function drawStore() {
   text("ACTIVE FLAVOR:", bx, cy); cy += 14;
 
   var fx = bx;
-  for (var r = 0; r < 5; r++) {
+  for (var r = 0; r < R_NAMES.length; r++) {
     if (bldLevel < R_UNLOCK[r]) continue;
     var fw = 104, fh = 20;
     drawBtn(fx, cy, fw, fh, R_EMOJI[r]+" "+R_NAMES[r], flavor===r ? C_GREEN : C_DGRAY);
@@ -1174,7 +1497,7 @@ function drawStore() {
   fill(C_DGRAY); noStroke(); rect(bx, cy, 350, 2); cy += 8;
 
   // ── Fusion ───────────────────────────────────────
-  fill(C_BBLUE); textSize(9); textAlign(LEFT, TOP);
+  fill(C_BLUE); textSize(9); textAlign(LEFT, TOP);
   text("💎 ULTRA-RARE FUSION:", bx, cy); cy += 14;
 
   var hasAny = false;
@@ -1197,7 +1520,7 @@ function drawStore() {
   }
   if (!hasAny) {
     fill(C_DGRAY); textSize(9); textAlign(LEFT, TOP);
-    text("No rare ingredients yet — wait for 15-min drops!", bx, cy);
+    text("No rare ingredients yet — drops come every few minutes!", bx, cy);
     cy += 12; text("Fuse 2 rares to trigger the 2-min 5x profit event!", bx, cy);
   } else {
     cy += 28;
@@ -1243,7 +1566,7 @@ function drawBackpack() {
 
     var cx = bx + col * (cw + 5);
     // Card
-    fill("#CCCCCC"); noStroke(); rect(cx, rowY, cw, ch, 3);
+    fill("#eef3fb"); noStroke(); rect(cx, rowY, cw, ch, 3);
     stroke(C_DGRAY); strokeWeight(1); rect(cx, rowY, cw, ch, 3); noStroke();
     // Name
     fill(C_BLACK); textSize(8); textAlign(LEFT, TOP);
@@ -1268,8 +1591,8 @@ function drawBackpack() {
 
   // Rare ingredients section
   fill(C_DGRAY); noStroke(); rect(bx, cy, 350, 2); cy += 8;
-  fill(C_BBLUE); textSize(9); textAlign(LEFT, TOP);
-  text("💎 RARE CARGO (from 15-min drops):", bx, cy); cy += 16;
+  fill(C_BLUE); textSize(9); textAlign(LEFT, TOP);
+  text("💎 RARE CARGO (drops every few minutes):", bx, cy); cy += 16;
 
   var hasRare = false;
   var rx = bx;
@@ -1323,7 +1646,7 @@ function drawBuy() {
   // Ingredient rows
   for (var i = 0; i < INV_KEYS.length; i++) {
     var unlocked = bldLevel >= INV_UNLOCK[i];
-    fill(unlocked ? "#CCCCCC" : "#BBBBBB"); noStroke(); rect(bx, cy, 350, 30, 3);
+    fill(unlocked ? "#eef3fb" : "#e3e8f1"); noStroke(); rect(bx, cy, 350, 30, 3);
     stroke(C_LGRAY); strokeWeight(1); rect(bx, cy, 350, 30, 3); noStroke();
 
     if (unlocked) {
@@ -1332,12 +1655,13 @@ function drawBuy() {
       fill(C_BLACK); textSize(9); textAlign(LEFT, TOP);
       text(INV_NAMES[i] + "  (" + inv[INV_KEYS[i]] + " / " + maxStor + ")", bx+4, cy+4);
       fill(C_DGRAY); textSize(8);
-      text(fmt(INV_PRICES[i])+" ea  →  "+fmt(INV_PRICES[i]*canBuy)+" total", bx+4, cy+17);
+      var unitP = INV_PRICES[i] * priceMult();
+      text(fmt(unitP)+" ea  →  "+fmt(unitP*canBuy)+" total"+(miniEvent===3 ? "  (SALE!)" : ""), bx+4, cy+17);
       var bLabel = room <= 0 ? "FULL" : "BUY x" + canBuy;
       var bColor = room <= 0 ? C_BRED : (canBuy < buyQty ? "#AA6600" : C_BLUE);
       drawBtn(bx+262, cy+4, 80, 20, bLabel, bColor);
       if (room > 0 && wasClicked(bx+262, cy+4, 80, 20)) {
-        var buyCost = INV_PRICES[i] * canBuy;
+        var buyCost = unitP * canBuy;
         if (cash >= buyCost) {
           cash -= buyCost; inv[INV_KEYS[i]] += canBuy;
           if (canBuy < buyQty) showNotif("Bought "+canBuy+"x "+INV_NAMES[i]+" (backpack limit!)");
@@ -1367,15 +1691,15 @@ function drawTrade() {
   var maxStor = 100 + whLevel * 150;
 
   fill(C_DGRAY); textSize(8); textAlign(LEFT, TOP);
-  text("Prices shift every 30s.  GREEN = below base (buy!).  RED = above base (sell!)", bx, cy+2);
+  text("Prices shift every 30s.  GREEN = cheap (buy!).  Selling pays 60% of the market price.", bx, cy+2);
   cy += 18;
 
   for (var i = 0; i < 4; i++) { // trade first 4 basic ingredients
     var mp = mktPrices[i];
     var ratio = mp / INV_PRICES[i];
-    var pc = ratio > 1.1 ? C_BRED : (ratio < 0.9 ? C_BGREEN : C_BLACK);
+    var pc = ratio > 1.1 ? C_RED : (ratio < 0.9 ? C_GREEN : C_BLACK);
 
-    fill("#CCCCCC"); noStroke(); rect(bx, cy, 350, 32, 3);
+    fill("#eef3fb"); noStroke(); rect(bx, cy, 350, 32, 3);
     stroke(C_LGRAY); strokeWeight(1); rect(bx, cy, 350, 32, 3); noStroke();
 
     var tRoom   = maxStor - inv[INV_KEYS[i]];
@@ -1399,7 +1723,7 @@ function drawTrade() {
       } else showNotif("Need "+fmt(tCost)+"!");
     }
     if (wasClicked(bx+288, cy+5, 56, 20)) {
-      if (inv[INV_KEYS[i]]>=10){inv[INV_KEYS[i]]-=10; cash+=mp*10; showNotif("Sold 10x for "+fmt(mp*10));}
+      if (inv[INV_KEYS[i]]>=10){inv[INV_KEYS[i]]-=10; cash+=mp*6; showNotif("Sold 10x for "+fmt(mp*6));}
       else showNotif("Need 10+ to sell!");
     }
     cy += 36;
@@ -1407,7 +1731,7 @@ function drawTrade() {
 
   // Rare cargo sell section
   fill(C_DGRAY); noStroke(); rect(bx, cy, 350, 2); cy += 8;
-  fill(C_BBLUE); textSize(9); textAlign(LEFT, TOP);
+  fill(C_BLUE); textSize(9); textAlign(LEFT, TOP);
   text("SELL RARE CARGO:", bx, cy); cy += 14;
 
   var hasAny = false;
@@ -1416,12 +1740,12 @@ function drawTrade() {
     if (rare[j] === 0) continue;
     hasAny = true;
     var sn = rareName[j].split(" ")[0];
-    drawBtn(rx, cy, 80, 28, sn+"  "+fmt(rareVal[j]), "#440088");
-    if (wasClicked(rx, cy, 80, 28)) {
+    drawBtn(rx, cy, 84, 28, sn+" $"+rareVal[j], "#440088");
+    if (wasClicked(rx, cy, 84, 28)) {
       cash+=rareVal[j]; rare[j]--;
       showNotif("Sold "+rareName[j]+" for "+fmt(rareVal[j])+"!");
     }
-    rx += 84;
+    rx += 88;
   }
   if (!hasAny) {
     fill(C_DGRAY); textSize(9); textAlign(LEFT, TOP);
@@ -1444,7 +1768,7 @@ function drawHire() {
 
   for (var i = 0; i < 4; i++) {
     // Card
-    fill("#CCCCCC"); noStroke(); rect(bx, cy, 350, 72, 4);
+    fill("#eef3fb"); noStroke(); rect(bx, cy, 350, 72, 4);
     stroke(C_LGRAY); strokeWeight(1); rect(bx, cy, 350, 72, 4); noStroke();
     // Card title bar
     fill(C_BLUE); rect(bx, cy, 350, 19, 4);
@@ -1456,8 +1780,10 @@ function drawHire() {
     fill(C_DGRAY); textSize(8);
     text("Cost per hire: "+fmt(S_COSTS[i]), bx+6, cy+40);
     // Hire button
-    drawBtn(bx+252, cy+22, 90, 28, "HIRE  "+fmt(S_COSTS[i]), C_GREEN);
-    if (wasClicked(bx+252, cy+22, 90, 28)) {
+    var maxed = hireMaxed(i);
+    drawBtn(bx+252, cy+22, 90, 28, maxed ? "MAXED" : "HIRE  "+fmt(S_COSTS[i]), maxed ? C_DGRAY : C_GREEN);
+    if (maxed && wasClicked(bx+252, cy+22, 90, 28)) showNotif("More "+S_NAMES[i]+"s would not help right now.");
+    if (!maxed && wasClicked(bx+252, cy+22, 90, 28)) {
       if (cash >= S_COSTS[i]){cash-=S_COSTS[i]; staff[S_KEYS[i]]++; showNotif("Hired a "+S_NAMES[i]+"!");}
       else showNotif("Need "+fmt(S_COSTS[i])+" to hire "+S_NAMES[i]);
     }
@@ -1473,7 +1799,7 @@ function drawHire() {
 
 // Draws one upgrade card and handles click; returns new y position
 function drawUpgrCard(bx, cy, title, levelStr, canUpgr, nextName, desc, cost, typeStr) {
-  fill("#CCCCCC"); noStroke(); rect(bx, cy, 350, 58, 4);
+  fill("#eef3fb"); noStroke(); rect(bx, cy, 350, 58, 4);
   stroke(C_LGRAY); strokeWeight(1); rect(bx, cy, 350, 58, 4); noStroke();
   fill(C_BLUE); rect(bx, cy, 350, 19, 4);
   fill(C_WHITE); textSize(10); textAlign(LEFT, CENTER);
@@ -1484,8 +1810,8 @@ function drawUpgrCard(bx, cy, title, levelStr, canUpgr, nextName, desc, cost, ty
     text("→ "+nextName, bx+6, cy+23);
     fill(C_DGRAY); textSize(8);
     text(desc, bx+6, cy+36);
-    drawBtn(bx+248, cy+16, 95, 28, "UPGRADE "+fmt(cost), C_RED);
-    if (wasClicked(bx+248, cy+16, 95, 28)) {
+    drawBtn(bx+238, cy+24, 106, 26, "UPGRADE $"+cost, C_RED);
+    if (wasClicked(bx+238, cy+24, 106, 26)) {
       if (cash >= cost) {
         cash -= cost;
         if (typeStr === "bld") {
@@ -1499,7 +1825,7 @@ function drawUpgrCard(bx, cy, title, levelStr, canUpgr, nextName, desc, cost, ty
       } else { showNotif("Need "+fmt(cost)+" to upgrade!"); }
     }
   } else {
-    fill(C_BGREEN); textSize(9); textAlign(LEFT, TOP);
+    fill(C_GREEN); textSize(9); textAlign(LEFT, TOP);
     text("MAX LEVEL!", bx+6, cy+28);
   }
   return cy + 63;
@@ -1530,7 +1856,7 @@ function drawUpgrade() {
   // Live stats
   fill(C_DGRAY); noStroke(); rect(bx, cy, 350, 2); cy += 6;
   var effP = prodSpeed();
-  var effS = Math.max(20, saleInterval - staff.sr*8);
+  var effS = saleSpeed();
   fill(C_BLACK); textSize(8); textAlign(LEFT, TOP);
   text("Prod: "+effP+"f/can   Sale: "+effS+"f/unit   Workers: "+staff.wo+"   Reps: "+staff.sr, bx, cy);
   cy += 12;
@@ -1581,11 +1907,12 @@ function drawEventOverlay() {
 
 function drawNotification() {
   if (tNotif <= 0) return;
-  // Sierra-style yellow notification bar
-  fill(C_BLACK); stroke(C_BYELLOW); strokeWeight(2);
-  rect(28, 172, 344, 36, 5); noStroke();
-  fill(C_BYELLOW); textSize(10); textAlign(CENTER, CENTER);
-  text(notifMsg, 200, 190);
+  // Gold banner with a darker lip
+  noStroke();
+  fill("#b07d00"); rect(28, 176, 344, 34, 12);
+  fill(C_BYELLOW); rect(28, 172, 344, 34, 12);
+  fill(C_BLACK); textSize(10); textAlign(CENTER, CENTER);
+  text(notifMsg, 200, 189);
 }
 
 // ====================================================

@@ -6,6 +6,8 @@ Run a soda stand and grow it into a soda empire. Click the buttons to manage the
 
 Open `index.html` in a web browser.
 
+Your progress is saved in the browser every few seconds. The title screen offers CONTINUE or NEW GAME when a save exists. The fonts are loaded from the internet; without a connection the game still works with a plain font.
+
 ## The files
 
 - `soda_tycoon.js` is the game. It was written for Code.org Game Lab and still works there: paste the whole file into a Game Lab project and press Run.

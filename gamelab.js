@@ -106,10 +106,14 @@
   };
 
   // ---------- words on screen ----------
+  // The page can pick the everyday font: window.GAMELAB_FONT = 'Nunito'
+  var fontName = window.GAMELAB_FONT || 'sans-serif';
+  var BOLD = { Nunito: '800 ' };      // fonts that should be drawn extra bold
+  window.textFont = function (name) { fontName = name || 'sans-serif'; };
   window.textSize = function (s) { size = s; };
   window.textAlign = function (h, v) { alignH = h; if (v !== undefined) alignV = v; };
   window.text = function (words, x, y) {
-    ctx.font = size + 'px sans-serif';
+    ctx.font = (BOLD[fontName] || '') + size + 'px "' + fontName + '", sans-serif';
     ctx.textAlign = alignH;
     ctx.textBaseline = alignV === 'center' ? 'middle' : alignV;
     var lines = String(words).split('\n');
