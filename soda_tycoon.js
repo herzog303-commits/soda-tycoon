@@ -743,9 +743,25 @@ function drawCusts() {
 // DESCRIPTION BAR
 // ====================================================
 
+// Name of the first ingredient the active flavor has run out of, or "" if none
+function missingIngredient() {
+  var amts = R_AMTS[flavor];
+  for (var i = 0; i < INV_KEYS.length; i++) {
+    if (inv[INV_KEYS[i]] < amts[i]) return INV_NAMES[i];
+  }
+  return "";
+}
+
+// Frames between cans: workers take off 8 each, carbonation levels take off 20 each
+function prodSpeed() {
+  return Math.max(15, prodInterval - staff.wo * 8 - eqLevel * 20);
+}
+
 function updateSceneDesc() {
   if (eventActive) { sceneDesc = "SUPERNOVA EVENT! 5x prices, 3x speed — hurry!"; return; }
-  if (sodaCans === 0) { sceneDesc = "Factory has no cans ready! Buy more ingredients!"; return; }
+  var missing = missingIngredient();
+  if (missing !== "") { sceneDesc = "Out of " + missing + "! Buy more to keep making soda."; return; }
+  if (sodaCans === 0) { sceneDesc = "No cans ready yet. The factory is making more!"; return; }
   if (sodaPrice > 5.5) { sceneDesc = "Prices are too high. Customers are walking away!"; return; }
   if (custSat > 80) { sceneDesc = "Customers love " + R_NAMES[flavor] + "! The line is packed!"; return; }
   if (dailyProfit > 25) { sceneDesc = "Sales are rolling in. Business is booming!"; return; }
@@ -796,7 +812,7 @@ function updateGame() {
   }
 
   // Production
-  var pSpeed = Math.max(15, prodInterval - staff.wo * 8);
+  var pSpeed = prodSpeed();
   if (eventActive) pSpeed = Math.max(5, Math.floor(pSpeed/3));
   tProd++;
   if (tProd >= pSpeed) { tProd = 0; tryProduce(); }
@@ -1512,7 +1528,7 @@ function drawUpgrade() {
 
   // Live stats
   fill(C_DGRAY); noStroke(); rect(bx, cy, 350, 2); cy += 6;
-  var effP = Math.max(15, prodInterval - staff.wo*8);
+  var effP = prodSpeed();
   var effS = Math.max(20, saleInterval - staff.sr*8);
   fill(C_BLACK); textSize(8); textAlign(LEFT, TOP);
   text("Prod: "+effP+"f/can   Sale: "+effS+"f/unit   Workers: "+staff.wo+"   Reps: "+staff.sr, bx, cy);
