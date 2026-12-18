@@ -752,9 +752,10 @@ function missingIngredient() {
   return "";
 }
 
-// Frames between cans: workers take off 8 each, carbonation levels take off 20 each
+// Frames between cans: each worker takes off 8.
+// (Each carbonation upgrade lowers prodInterval itself by 20.)
 function prodSpeed() {
-  return Math.max(15, prodInterval - staff.wo * 8 - eqLevel * 20);
+  return Math.max(15, prodInterval - staff.wo * 8);
 }
 
 function updateSceneDesc() {
