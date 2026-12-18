@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.6
+// 🥤 SODA TYCOON v1.7
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -62,11 +62,11 @@ var INV_KEYS   = ["cw","su","ca","cs","ds","ci","os","lj","ss"];
 var INV_NAMES  = ["Carb. Water","Sugar","Alum. Cans","Cola Syrup",
                   "Diet Sweet.","Citrus Syrup","Orange Syrup",
                   "Lemon Juice","Straw. Syrup"];
-var INV_PRICES = [0.50, 0.30, 0.20, 1.00, 1.20, 1.10, 1.10, 0.80, 1.50];
+var INV_PRICES = [0.25, 0.15, 0.10, 0.50, 0.60, 0.55, 0.55, 0.40, 0.75];
 var INV_UNLOCK = [0, 0, 0, 0, 0, 1, 1, 2, 2]; // min bldLevel to unlock
 
 // ── MARKET PRICES (fluctuate) ────────────────────────
-var mktPrices = [0.50, 0.30, 0.20, 1.00, 1.20, 1.10, 1.10, 0.80, 1.50];
+var mktPrices = [0.25, 0.15, 0.10, 0.50, 0.60, 0.55, 0.55, 0.40, 0.75];
 
 // ── RECIPES ──────────────────────────────────────────
 // Ingredient amounts per can: [cw, su, ca, cs, ds, ci, os, lj, ss]
@@ -102,9 +102,9 @@ var S_EMOJI = ["🔬","⚙️","📋","💼"];
 var S_COSTS = [500, 150, 150, 400];
 var S_DESC  = [
   "Better recipes: +5 satisfaction each (max 4)",
-  "Faster production (-8f per worker hired)",
+  "Each worker makes cans faster",
   "Auto-reorders. 2nd: market deals. 3rd: 15% off",
-  "Faster auto-sales (-8f per rep hired)"
+  "Each rep sells cans faster"
 ];
 
 // ── BUILDINGS ─────────────────────────────────────────
@@ -120,14 +120,18 @@ var WH_COSTS  = [0, 800, 2500, 7000];
 var TIMER_15     = 27000; // ← Set to 300 for fast testing!
 var tAllowance    = TIMER_15;
 // Rare drop: random 2-7 min window, then 3 min cooldown before next window
-var RARE_COOLDOWN = 5400;  // 3 min at 30fps
-var RARE_WIN_MIN  = 3600;  // 2 min at 30fps
-var RARE_WIN_MAX  = 12600; // 7 min at 30fps
+var RARE_COOLDOWN = 1800;  // 1 min at 30fps
+var RARE_WIN_MIN  = 1800;  // 1 min at 30fps
+var RARE_WIN_MAX  = 5400;  // 3 min at 30fps
 var rarePhase     = 1;     // 1=counting down to drop, 0=cooldown
 var tRare         = 0;     // set in initGame
-var prodInterval = 120;   // frames between each can produced
+var PROD_BASE    = 60;    // frames per can before any upgrades
+var PROD_PER_EQ  = 12;    // frames each carbonation level takes off
+var PROD_PER_WO  = 5;     // frames each factory worker takes off
+var SALE_PER_REP = 4;     // frames each sales rep takes off
+var prodInterval = PROD_BASE;   // frames between each can produced
 var tProd        = 0;
-var saleInterval = 90;    // frames between each auto-sale
+var saleInterval = 45;    // frames between each auto-sale
 var tSale        = 0;
 var tMarket      = 0;
 var MARKET_IVRL  = 900;   // market fluctuates every ~30 sec
@@ -144,33 +148,54 @@ var EVENT_DUR   = 3600; // 2 min @ 30fps
 // 0=none  1=heat wave  2=rival price cut  3=supplier sale
 var miniEvent = 0;
 var tMini     = 0;      // frames left in the current surprise
-var tNextMini = 1200;   // frames until the next surprise (first one after 40s)
-var MINI_DUR  = 600;    // a surprise lasts 20 seconds
-var MINI_GAP_MIN = 1500; // 50 sec
-var MINI_GAP_MAX = 3000; // 100 sec
+var tNextMini = 300;    // frames until the next surprise (first one after 10s)
+var MINI_DUR  = 450;    // a surprise lasts 15 seconds
+var MINI_GAP_MIN = 600;  // 20 sec
+var MINI_GAP_MAX = 1200; // 40 sec
 
 // ── GOALS ─────────────────────────────────────────────
 // kind: sold=cans sold, earned=money earned from soda, mg=managers,
-//       staff=people hired, bld=building level, eq=carbonation level, sat=satisfaction
+//       staff=people hired, bld=building level, eq=carbonation level, sat=satisfaction,
+//       served=customers you clicked, streak=your best serving streak
 var GOALS = [
-  {text:"Sell 10 cans",              kind:"sold",   n:10,   reward:25},
-  {text:"Hire a Manager",            kind:"mg",     n:1,    reward:50},
-  {text:"Sell 50 cans",              kind:"sold",   n:50,   reward:100},
-  {text:"Earn $500 from soda",       kind:"earned", n:500,  reward:150},
-  {text:"Upgrade to the Garage",     kind:"bld",    n:1,    reward:200},
-  {text:"Hire 3 staff",              kind:"staff",  n:3,    reward:150},
-  {text:"Upgrade the Carbonation",   kind:"eq",     n:1,    reward:250},
-  {text:"Sell 200 cans",             kind:"sold",   n:200,  reward:400},
-  {text:"Reach 80% satisfaction",    kind:"sat",    n:80,   reward:300},
-  {text:"Build the Local Workshop",  kind:"bld",    n:2,    reward:600},
-  {text:"Earn $5000 from soda",      kind:"earned", n:5000, reward:1000},
-  {text:"Build the Bottling Plant",  kind:"bld",    n:3,    reward:2000},
-  {text:"Sell 1000 cans",            kind:"sold",   n:1000, reward:2500},
-  {text:"Build the Mega Factory",    kind:"bld",    n:4,    reward:5000}
+  {text:"Click 3 customers to serve them", kind:"served", n:3,    reward:20},
+  {text:"Sell 15 cans",              kind:"sold",   n:15,    reward:30},
+  {text:"Get a streak of 5",         kind:"streak", n:5,     reward:40},
+  {text:"Hire a Manager",            kind:"mg",     n:1,     reward:60},
+  {text:"Sell 60 cans",              kind:"sold",   n:60,    reward:100},
+  {text:"Earn $300 from soda",       kind:"earned", n:300,   reward:120},
+  {text:"Upgrade to the Garage",     kind:"bld",    n:1,     reward:200},
+  {text:"Get a streak of 15",        kind:"streak", n:15,    reward:150},
+  {text:"Hire 3 staff",              kind:"staff",  n:3,     reward:150},
+  {text:"Upgrade the Carbonation",   kind:"eq",     n:1,     reward:300},
+  {text:"Serve 50 customers yourself", kind:"served", n:50,  reward:300},
+  {text:"Sell 300 cans",             kind:"sold",   n:300,   reward:400},
+  {text:"Reach 80% satisfaction",    kind:"sat",    n:80,    reward:300},
+  {text:"Build the Local Workshop",  kind:"bld",    n:2,     reward:600},
+  {text:"Get a streak of 30",        kind:"streak", n:30,    reward:500},
+  {text:"Earn $5000 from soda",      kind:"earned", n:5000,  reward:1000},
+  {text:"Build the Bottling Plant",  kind:"bld",    n:3,     reward:2000},
+  {text:"Sell 1500 cans",            kind:"sold",   n:1500,  reward:2500},
+  {text:"Build the Mega Factory",    kind:"bld",    n:4,     reward:5000},
+  {text:"Earn $50000 from soda",     kind:"earned", n:50000, reward:10000}
 ];
 var goalIdx     = 0;   // which goal you are on
 var totalSold   = 0;   // cans sold in the whole game
 var totalEarned = 0;   // money earned from soda in the whole game
+
+// ── SERVING CUSTOMERS YOURSELF ────────────────────────
+// Click a customer walking up to the stand to hand them a soda right away.
+var SERVE_BONUS  = 1.5;   // a hand-served can pays this many times the price
+var STREAK_BONUS = 0.1;   // each serve in a row adds this much more (up to 10 in a row)
+var STREAK_TIME  = 120;   // frames you have to serve the next one (4 seconds)
+var VIP_BONUS    = 5;     // a gold VIP customer pays this many times more
+var VIP_CHANCE   = 10;    // 1 customer in this many is a VIP
+var handServed = 0;       // customers you served yourself
+var streak     = 0;       // serves in a row right now
+var bestStreak = 0;
+var tStreak    = 0;       // frames left to keep the streak going
+// little floating words like "+$3.75"
+var popX = [], popY = [], popT = [], popTxt = [], popCol = [];
 
 // ── RESTOCK BUTTON ────────────────────────────────────
 var RESTOCK_CANS = 20;  // RESTOCK buys enough ingredients for this many cans
@@ -225,13 +250,15 @@ var NUM_STARS = 28;
 var starX = [], starY = []; // initialized in initGame
 
 // ── CUSTOMER PARADE ───────────────────────────────────
-var NUM_CUSTS = 5;
+var NUM_CUSTS = 7;
 var cX = [];
 var cCol = ["#FF9966","#66BBFF","#AABB44","#FF88BB","#88DDCC"];
 var CUST_Y  = 148;
 var coinTimer = 0; // frames to show "+$" after a sale
-var cDir   = [-1, -1, -1, -1, -1]; // -1=walking left (in), 1=walking right (out)
-var cPause = [0,  0,  0,  0,  0];  // frames paused at window
+var cDir    = [];  // -1=walking left (in), 1=walking right (out)
+var cPause  = [];  // frames paused at window
+var cServed = [];  // true once you have served them this visit
+var cVip    = [];  // true for a gold VIP customer
 
 // ── SCENE DESCRIPTION ─────────────────────────────────
 var sceneDesc = "Just another day at the Backyard Stand...";
@@ -248,7 +275,8 @@ function initGame() {
     bSpd.push(0.12 + randomNumber(0, 25) / 100.0);
   }
   for (var j = 0; j < NUM_CUSTS; j++) {
-    cX.push(105 + j * 60);
+    cX.push(120 + j * 45);
+    cDir.push(-1); cPause.push(0); cServed.push(false); cVip.push(false);
   }
   // Rare drop: start with a random first window
   tRare = randomNumber(RARE_WIN_MIN, RARE_WIN_MAX);
@@ -865,31 +893,91 @@ function drawScene() {
 // ====================================================
 
 function updateCusts() {
-  var speed = 0.4 + (1.2 - Math.min(1.2, sodaPrice/5.0));
-  if (mktCampaign > 0) speed += 0.5;
-  if (eventActive) speed *= 3.5;
+  // Cheaper soda and happier customers mean a faster-moving line
+  var speed = 1.0 + 0.8 * (1 - Math.min(1, priceRatio() / 2));
+  if (mktCampaign > 0) speed += 0.4;
+  if (miniEvent === 1) speed += 0.6;       // heat wave
+  if (eventActive) speed *= 2.5;
   speed *= (0.4 + custSat/100.0);
 
   for (var i = 0; i < NUM_CUSTS; i++) {
     if (cPause[i] > 0) {
-      // Standing at the window — count down buy time
+      // Standing at the window: count down buy time
       cPause[i]--;
       if (cPause[i] === 0) cDir[i] = 1; // bought, now heading back out
     } else {
       cX[i] += cDir[i] * speed;
       if (cDir[i] === -1 && cX[i] < 112) {
-        // Reached the window — stop to buy
+        // Reached the window: stop to buy
         cX[i] = 112;
         cPause[i] = randomNumber(20, 45);
       }
       if (cDir[i] === 1 && cX[i] > 418) {
-        // Back off-screen — reset and re-enter from the right
+        // Back off-screen: come in again from the right as a new customer
         cX[i] = 418 + randomNumber(0, 55);
         cDir[i] = -1;
+        cServed[i] = false;
+        cVip[i] = randomNumber(1, VIP_CHANCE) === 1;
       }
     }
   }
   if (coinTimer > 0) coinTimer--;
+
+  // Streak timer and floating words
+  if (tStreak > 0) { tStreak--; if (tStreak === 0) streak = 0; }
+  for (var p = popT.length - 1; p >= 0; p--) {
+    popT[p]--; popY[p] -= 0.8;
+    if (popT[p] <= 0) {
+      popX.splice(p, 1); popY.splice(p, 1); popT.splice(p, 1); popTxt.splice(p, 1); popCol.splice(p, 1);
+    }
+  }
+}
+
+function addPop(x, y, words, col) {
+  popX.push(x); popY.push(y); popT.push(36); popTxt.push(words); popCol.push(col);
+}
+
+// Called from the main screen: did the player click a customer who is on the way in?
+function checkCustomerClicks() {
+  for (var i = 0; i < NUM_CUSTS; i++) {
+    var cx = cX[i];
+    if (cx < 100 || cx > 400 || cServed[i] || cDir[i] === 1) continue;
+    if (wasClicked(cx - 12, CUST_Y - 24, 24, 46)) { serveCustomer(i); return; }
+  }
+}
+
+function serveCustomer(i) {
+  var cx = cX[i];
+  if (priceRatio() > 1.3) { addPop(cx, CUST_Y - 30, "Too pricey!", C_BRED); return; }
+  if (sodaCans <= 0)      { addPop(cx, CUST_Y - 30, "No soda yet!", C_BRED); return; }
+
+  streak = tStreak > 0 ? streak + 1 : 1;
+  tStreak = STREAK_TIME;
+  if (streak > bestStreak) bestStreak = streak;
+
+  var mult = SERVE_BONUS + Math.min(streak - 1, 10) * STREAK_BONUS;
+  if (cVip[i]) mult = mult * VIP_BONUS;
+  if (eventActive) mult = mult * 5;
+  var pay = Math.round(sodaPrice * mult * 100) / 100;
+
+  sodaCans--; cash += pay; dailyProfit += pay;
+  totalSold++; totalEarned += pay; handServed++;
+  custSat = Math.min(100, custSat + 0.5);     // service with a smile
+  addPop(cx, CUST_Y - 30, (cVip[i] ? "VIP! +" : "+") + fmt(pay), cVip[i] ? C_BYELLOW : C_BGREEN);
+
+  cServed[i] = true; cVip[i] = false;
+  cPause[i] = 0; cDir[i] = 1;                 // off they go, soda in hand
+}
+
+// "STREAK x4" with a shrinking timer bar, top right of the scene
+function drawStreak() {
+  if (tStreak <= 0 || streak < 2) return;
+  noStroke();
+  fill(15, 21, 34, 200); rect(286, 50, 108, 26, 10);
+  fill(C_BYELLOW); setFont(FONT_TITLE); textSize(13); textAlign(CENTER, CENTER);
+  text("🔥 STREAK x" + streak, 340, 61);
+  setFont(FONT_BODY);
+  fill(C_RED); rect(294, 70, 92 * tStreak / STREAK_TIME, 3, 1);
 }
 
 // How each of the 5 customers looks
@@ -914,6 +1002,10 @@ function drawCusts() {
     var dir  = cDir[i];                                            // -1 walking in, 1 walking out
     var shirt = cCol[i % 5];
     var hy = CUST_Y - 12 + bob;                                    // middle of the head
+
+    // A gold glow marks a VIP who has not been served yet
+    var vip = cVip[i] && !cServed[i] && dir === -1;
+    if (vip) { fill(255, 192, 46, 70 + 40 * Math.sin(gFrame * 0.3)); ellipse(cx, CUST_Y, 32, 52); }
 
     // Shadow on the ground
     fill(0, 0, 0, 45); ellipse(cx, CUST_Y+19, 17, 5);
@@ -948,6 +1040,11 @@ function drawCusts() {
       rect(dir > 0 ? cx+3 : cx-9, hy-5, 6, 2, 1);
     }
 
+    if (vip) {                                                                      // crown
+      fill(C_BYELLOW); rect(cx-5, hy-10, 10, 3, 1);
+      ellipse(cx-4, hy-11, 3, 4); ellipse(cx, hy-12, 3, 5); ellipse(cx+4, hy-11, 3, 4);
+    }
+
     // Face looks the way the customer is walking
     fill(C_BLACK); ellipse(cx-2+dir, hy, 2, 2); ellipse(cx+2+dir, hy, 2, 2);
     if (angry) {
@@ -965,6 +1062,14 @@ function drawCusts() {
       text(mood, cx+17, CUST_Y-23);
     }
   }
+
+  // Floating words from serving customers yourself
+  setFont(FONT_TITLE); textSize(12); textAlign(CENTER, CENTER);
+  for (var p = 0; p < popT.length; p++) {
+    fill(C_BLACK); text(popTxt[p], popX[p] + 1, popY[p] + 1);
+    fill(popCol[p]); text(popTxt[p], popX[p], popY[p]);
+  }
+  setFont(FONT_BODY);
 
   // "+$" coin pop after a sale
   if (coinTimer > 0) {
@@ -991,7 +1096,7 @@ function missingIngredient() {
 
 // Frames between sales: each sales rep takes off 8. A heat wave halves it.
 function saleSpeed() {
-  var s = Math.max(20, saleInterval - staff.sr * 8);
+  var s = Math.max(12, saleInterval - staff.sr * SALE_PER_REP);
   if (miniEvent === 1) s = Math.floor(s / 2);
   return s;
 }
@@ -1035,9 +1140,9 @@ function restock(apply) {
 // True when hiring one more of this kind of staff would change nothing
 function hireMaxed(i) {
   if (i === 0) return staff.sc >= 4;
-  if (i === 1) return prodInterval - staff.wo * 8 <= 15;
+  if (i === 1) return prodInterval - staff.wo * PROD_PER_WO <= 15;
   if (i === 2) return staff.mg >= 3;
-  return saleInterval - staff.sr * 8 <= 20;
+  return saleInterval - staff.sr * SALE_PER_REP <= 12;
 }
 
 // ── goals ──
@@ -1049,6 +1154,8 @@ function goalValue(g) {
   if (g.kind === "bld")    return bldLevel;
   if (g.kind === "eq")     return eqLevel;
   if (g.kind === "sat")    return Math.floor(custSat);
+  if (g.kind === "served") return handServed;
+  if (g.kind === "streak") return bestStreak;
   return 0;
 }
 
@@ -1068,13 +1175,13 @@ function startMiniEvent() {
   tNextMini = randomNumber(MINI_GAP_MIN, MINI_GAP_MAX);
   if (pick === 1) {
     miniEvent = 1; tMini = MINI_DUR;
-    showNotif("HEAT WAVE! Twice the customers for 20 seconds!");
+    showNotif("HEAT WAVE! Twice the customers for 15 seconds!");
   } else if (pick === 2) {
     miniEvent = 2; tMini = MINI_DUR;
     showNotif("A rival cut prices! Pricey soda sells half as fast.");
   } else if (pick === 3) {
     miniEvent = 3; tMini = MINI_DUR;
-    showNotif("SUPPLIER SALE! Ingredients half price for 20 seconds!");
+    showNotif("SUPPLIER SALE! Ingredients half price for 15 seconds!");
   } else if (pick === 4) {
     var n = Math.min(sodaCans, 8);
     if (n > 0) {
@@ -1121,7 +1228,8 @@ function saveGame() {
       cash: cash, sodaCans: sodaCans, sodaPrice: sodaPrice, inv: inv, flavor: flavor,
       rare: rare, staff: staff, bldLevel: bldLevel, eqLevel: eqLevel, whLevel: whLevel,
       prodInterval: prodInterval, custSat: custSat, mktPrices: mktPrices,
-      goalIdx: goalIdx, totalSold: totalSold, totalEarned: totalEarned
+      goalIdx: goalIdx, totalSold: totalSold, totalEarned: totalEarned,
+      handServed: handServed, bestStreak: bestStreak
     }));
     saveExists = true;
   } catch (e) { /* storage full or blocked: play on without saving */ }
@@ -1140,7 +1248,7 @@ function loadGame() {
     bldLevel = Math.max(0, Math.min(4, num(d.bldLevel, 0)));
     eqLevel  = Math.max(0, Math.min(3, num(d.eqLevel, 0)));
     whLevel  = Math.max(0, Math.min(3, num(d.whLevel, 0)));
-    prodInterval = num(d.prodInterval, 120);
+    prodInterval = PROD_BASE - eqLevel * PROD_PER_EQ;
     custSat = Math.max(5, Math.min(100, num(d.custSat, 50)));
     flavor = num(d.flavor, 0);
     if (flavor < 0 || flavor >= R_NAMES.length || bldLevel < R_UNLOCK[flavor]) flavor = 0;
@@ -1156,6 +1264,7 @@ function loadGame() {
     }
     goalIdx = num(d.goalIdx, 0);
     totalSold = num(d.totalSold, 0); totalEarned = num(d.totalEarned, 0);
+    handServed = num(d.handServed, 0); bestStreak = num(d.bestStreak, 0);
   } catch (e) { /* a broken save: start fresh */ }
 }
 
@@ -1166,17 +1275,18 @@ function newGame() {
   cash = 500; sodaCans = 0; sodaPrice = 2.50; dailyProfit = 0; salesCount = 0;
   inv = {cw:20, su:20, ca:20, cs:10, ds:0, ci:0, os:0, lj:0, ss:0};
   flavor = 0; rare = [0,0,0,0]; staff = {sc:0, wo:0, mg:0, sr:0};
-  bldLevel = 0; eqLevel = 0; whLevel = 0; prodInterval = 120; custSat = 50;
+  bldLevel = 0; eqLevel = 0; whLevel = 0; prodInterval = PROD_BASE; custSat = 50;
   for (var i = 0; i < INV_PRICES.length; i++) mktPrices[i] = INV_PRICES[i];
   mktCampaign = 0; tMktCampaign = 0; eventActive = false;
-  miniEvent = 0; tNextMini = 1200; tAllowance = TIMER_15;
+  miniEvent = 0; tNextMini = 300; tAllowance = TIMER_15;
   goalIdx = 0; totalSold = 0; totalEarned = 0;
+  handServed = 0; streak = 0; bestStreak = 0; tStreak = 0;
 }
 
-// Frames between cans: each worker takes off 8.
-// (Each carbonation upgrade lowers prodInterval itself by 20.)
+// Frames between cans: each worker takes some off.
+// (Each carbonation upgrade lowers prodInterval itself.)
 function prodSpeed() {
-  return Math.max(15, prodInterval - staff.wo * 8);
+  return Math.max(15, prodInterval - staff.wo * PROD_PER_WO);
 }
 
 function updateSceneDesc() {
@@ -1191,6 +1301,7 @@ function updateSceneDesc() {
   if (priceRatio() > 1.3) { sceneDesc = "Prices are too high. Customers are walking away!"; return; }
   if (custSat > 80) { sceneDesc = "Customers love " + R_NAMES[flavor] + "! The line is packed!"; return; }
   if (dailyProfit > 25) { sceneDesc = "Sales are rolling in. Business is booming!"; return; }
+  if (handServed < 5) { sceneDesc = "TIP: Click customers to serve them for bonus cash!"; return; }
   sceneDesc = "Just another day at the " + BLD_NAMES[bldLevel] + ".";
 }
 
@@ -1319,11 +1430,11 @@ function tryProduce() {
 
 function trySell() {
   // A customer who finds no soda goes away unhappy
-  if (sodaCans <= 0) { custSat = Math.max(5, custSat - 0.5); return; }
+  if (sodaCans <= 0) { custSat = Math.max(5, custSat - 0.25); return; }
   var mktBonus = mktCampaign===2 ? 1.5 : (mktCampaign===1 ? 1.2 : 1.0);
   // Twice the normal price means a quarter of the buyers
   var ratio = priceRatio();
-  var demand = Math.min(0.95, 0.8 * (custSat/100) * mktBonus / (ratio * ratio));
+  var demand = Math.min(0.95, 1.0 * (custSat/100) * mktBonus / (ratio * ratio));
   if (miniEvent === 2 && ratio > 1) demand = demand * 0.5;   // rival price cut
   if (Math.random() < demand) {
     var price = eventActive ? sodaPrice * 5 : sodaPrice;
@@ -1470,7 +1581,7 @@ function drawTitle() {
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.6", 200, 286);
+  text("v1.7", 200, 286);
 
   // ── START button (pulsing) ────────────────────────
   drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
@@ -1526,8 +1637,10 @@ function drawMain() {
   drawScene();
   drawCusts();
   drawGoalStrip();
+  drawStreak();
   drawDescBar();
   drawRestockBtn();
+  checkCustomerClicks();
 
   // Nav button grid — 3 rows × 2 columns
   var bw = 186, bh = 44;
@@ -1967,7 +2080,7 @@ function drawUpgrCard(bx, cy, title, levelStr, canUpgr, nextName, desc, cost, ty
         if (typeStr === "bld") {
           bldLevel++; showNotif("Upgraded to "+BLD_NAMES[bldLevel]+"!");
         } else if (typeStr === "eq") {
-          eqLevel++; prodInterval=Math.max(20,prodInterval-20);
+          eqLevel++; prodInterval = PROD_BASE - eqLevel * PROD_PER_EQ;
           showNotif("Carbonation upgraded to Lv."+eqLevel+"!");
         } else if (typeStr === "wh") {
           whLevel++; showNotif("Warehouse expanded to Lv."+whLevel+"!");
@@ -1994,7 +2107,7 @@ function drawUpgrade() {
   cy += 4;
 
   cy = drawUpgrCard(bx, cy, "⚡ CARBONATION", "Machine Lv."+eqLevel,
-    eqLevel<3, "Level "+(eqLevel+1), "Reduces production time (-20 frames per upgrade)",
+    eqLevel<3, "Level "+(eqLevel+1), "Makes every can faster",
     eqLevel<3?EQ_COSTS[eqLevel+1]:0, "eq");
   cy += 4;
 

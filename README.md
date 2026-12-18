@@ -1,6 +1,6 @@
 # Soda Tycoon
 
-Run a soda stand and grow it into a soda empire. Click the buttons to manage the store, buy things, trade, hire staff and upgrade.
+Run a soda stand and grow it into a soda empire. Click the buttons to manage the store, buy things, trade, hire staff and upgrade. Click customers as they walk up to serve them yourself for bonus cash; serve several in a row for a streak, and watch for gold VIP customers.
 
 ## How to play
 
