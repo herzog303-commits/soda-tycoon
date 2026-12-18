@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.5
+// 🥤 SODA TYCOON v1.6
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -634,95 +634,130 @@ function drawScene() {
     }
   }
 
-  // ── SODA STAND – wall (colour shifts more industrial) ─
-  var wallCol = bldLevel <= 1 ? "#CC9944" :
-                bldLevel === 2 ? "#BB9955" :
-                bldLevel === 3 ? "#AA9966" : "#999977";
-  fill(wallCol); noStroke(); rect(12, 78, 88, 90);
-  fill("#AA7722"); rect(90, 78, 10, 90);
+  // ── SODA STAND ───────────────────────────────────────
+  // Level 0-1: wooden stand with a striped canopy.  Level 2: workshop.
+  // Level 3-4: metal factory front with a neon sign.
+  var isNight  = t > 0.65;
+  var woodLook = bldLevel <= 1;
+  var techLook = bldLevel >= 3;
+  var wallCol  = woodLook ? "#d9a441" : (bldLevel === 2 ? "#c9b28a" : (bldLevel === 3 ? "#9fb0c6" : "#8fa3c2"));
+  var trimCol  = techLook ? "#56657d" : "#8a4a22";   // window frame, door frame
+  noStroke();
 
-  // Roof
-  fill("#882200"); rect(8, 68, 96, 16);
-  fill("#AA3300"); rect(8, 65, 96, 8);
-  // Metal industrial trim at level 3+
-  if (bldLevel >= 3) {
-    fill("#667788"); rect(8, 65, 96, 3); rect(8, 80, 96, 2);
+  // soft shadow on the ground
+  fill(0, 0, 0, 40); ellipse(62, 169, 124, 10);
+
+  // wall, with a shaded side and a darker base
+  fill(wallCol); rect(12, 80, 88, 88, 3);
+  fillShade(wallCol, 0.9);
+  if (techLook) {
+    for (var pv = 0; pv < 4; pv++) rect(32 + pv * 20, 80, 1, 88);   // metal panel seams
+  } else {
+    for (var ph = 0; ph < 7; ph++) rect(12, 91 + ph * 11, 88, 1);   // planks
   }
+  fillShade(wallCol, 0.8);  rect(90, 80, 10, 88);
+  fillShade(wallCol, 0.62); rect(12, 162, 88, 6);
 
-  // Sign (label upgrades with tier)
-  var signLabel = bldLevel === 0 ? "🥤 SODA TYCOON" :
-                  bldLevel === 1 ? "🥤 SODA TYCOON" :
-                  bldLevel === 2 ? "🥤 SODA WORKS"  :
-                  bldLevel === 3 ? "🥤 BOTTLING CO." : "🥤 MEGA FACTORY";
-  fill(C_BYELLOW); rect(18, 72, 58, 14);
-  fill(C_RED); textSize(7); textAlign(CENTER, CENTER);
-  text(signLabel, 47, 79);
-
-  // Awning at level 1+
-  if (bldLevel >= 1) {
-    fill("#884400"); noStroke(); rect(16, 86, 62, 5);
-    fill("#CC6600");
-    for (var aw = 0; aw < 7; aw++) rect(16 + aw * 9, 86, 5, 5);
+  // ── Door ─────────────────────────────────────────────
+  if (techLook) {
+    fill(trimCol); rect(97, 108, 22, 60, 2);
+    fill(isNight ? "#ffd58a" : "#bfe3ff"); rect(99, 110, 18, 56, 1);   // glass
+    fill(trimCol); rect(107, 110, 2, 56);                              // sliding split
+    fill(255, 255, 255, 60); rect(101, 112, 3, 50);
+  } else {
+    fill("#6e3a18"); rect(97, 108, 22, 60, 5);
+    fill("#8a4a22"); rect(99, 110, 18, 58, 4);
+    fill("#a35c2e"); rect(102, 114, 12, 18, 2); rect(102, 138, 12, 24, 2);  // panels
+    fill(C_BYELLOW); ellipse(102, 136, 4, 4);                               // knob
   }
 
   // ── Window glass ─────────────────────────────────────
-  fill(t > 0.65 ? "#FFAA44" : "#88BBEE"); noStroke();
-  rect(22, 90, 50, 38);
-
-  // glass shine
-  fill(255, 255, 255, 50); rect(27, 94, 7, 30); rect(37, 94, 3, 30);
+  fill(isNight ? "#ffc466" : "#9fd8ff"); rect(22, 90, 50, 38, 2);
+  fill(255, 255, 255, 55); rect(27, 93, 7, 32); rect(37, 93, 3, 32);    // shine
 
   // ── STAFF IN WINDOW ───────────────────────────────────
   var totalStaff = staff.sc + staff.wo + staff.mg + staff.sr;
   if (totalStaff > 0) {
     var numFaces = totalStaff >= 8 ? 3 : (totalStaff >= 4 ? 2 : 1);
-    // [centre, left, right] — hair colour, shirt colour
-    var fHair   = ["#884422", "#DDCC88", "#222222"];
-    var fShirt  = ["#CC4422", "#FFFFFF", "#2244AA"];
+    // [centre, left, right] hair colour, shirt colour
+    var fHair   = ["#5a3a1e", "#d9a441", "#222222"];
+    var fShirt  = [C_RED, C_WHITE, C_BLUE];
     var fXpos   = [47, 32, 62];
-    noStroke();
     for (var f = 0; f < numFaces; f++) {
       var fx = fXpos[f];
-      fill(fHair[f]);  ellipse(fx, 105, 13, 7);          // hair
-      fill("#FFCC99"); ellipse(fx, 112, 11, 13);          // face
+      fill(fShirt[f]); rect(fx-7, 120, 14, 9, 3);         // shoulders
+      fill(fHair[f]);  ellipse(fx, 108, 14, 11);          // hair
+      fill("#ffcc99"); ellipse(fx, 112, 12, 12);          // face
       fill(C_BLACK);   ellipse(fx-2, 111, 2, 2); ellipse(fx+2, 111, 2, 2); // eyes
-      fill(fShirt[f]); rect(fx-6, 122, 12, 6);            // shirt hint
+      fill("#b5523b"); ellipse(fx, 115, 4, 2);            // smile
     }
   }
 
-  // ── Window frame (over glass and faces) ──────────────
-  fill("#774411"); noStroke();
-  rect(22, 90, 50, 4); rect(22, 90, 4, 38); rect(68, 90, 4, 38); rect(22, 124, 50, 4);
+  // ── Window frame and counter ─────────────────────────
+  fill(trimCol);
+  rect(20, 88, 54, 4, 2); rect(20, 88, 4, 42, 2); rect(70, 88, 4, 42, 2);
+  fillShade(trimCol, 1.25); rect(16, 127, 62, 6, 2);      // counter top
+  fillShade(trimCol, 0.75); rect(18, 133, 58, 3);         // counter shadow
 
-  // Counter ledge
-  fill("#996633"); rect(18, 128, 58, 7);
-
-  // ── CAN DISPLAY – count grows with building level ─────
+  // ── CAN DISPLAY: more cans as the building grows ─────
   var canC = getCanRGB(t);
   var cans;
   if (bldLevel >= 3) {
     // Pyramid: 3 base + 2 middle + 1 top
-    cans = [{x:22,y:115,w:9,h:13},{x:33,y:115,w:9,h:13},{x:44,y:115,w:9,h:13},
-            {x:27,y:103,w:9,h:13},{x:38,y:103,w:9,h:13},
-            {x:32,y:91, w:9,h:13}];
+    cans = [{x:22,y:114,w:9,h:13},{x:33,y:114,w:9,h:13},{x:44,y:114,w:9,h:13},
+            {x:27,y:101,w:9,h:13},{x:38,y:101,w:9,h:13},
+            {x:32,y:88, w:9,h:13}];
   } else if (bldLevel === 2) {
-    cans = [{x:25,y:111,w:10,h:17},{x:37,y:111,w:10,h:17},{x:49,y:111,w:10,h:17}];
+    cans = [{x:25,y:110,w:10,h:17},{x:37,y:110,w:10,h:17},{x:49,y:110,w:10,h:17}];
   } else if (bldLevel === 1) {
-    cans = [{x:31,y:111,w:10,h:17},{x:45,y:111,w:10,h:17}];
+    cans = [{x:31,y:110,w:10,h:17},{x:45,y:110,w:10,h:17}];
   } else {
     cans = [{x:36,y:110,w:10,h:17}];
   }
   for (var cn = 0; cn < cans.length; cn++) {
     var cp = cans[cn];
-    fill(canC[0], canC[1], canC[2]); noStroke(); rect(cp.x, cp.y, cp.w, cp.h, 1);
-    fill(C_LGRAY); rect(cp.x - 1, cp.y - 2, cp.w + 2, 3);
-    fill(C_WHITE); textSize(5); textAlign(CENTER, CENTER);
-    text("CAN", cp.x + cp.w/2, cp.y + cp.h/2 + 1);
+    fill(canC[0], canC[1], canC[2]); rect(cp.x, cp.y, cp.w, cp.h, 2);
+    fill(C_WHITE); rect(cp.x, cp.y + Math.floor(cp.h * 0.4), cp.w, 3);       // label band
+    fill(255, 255, 255, 110); rect(cp.x + 1, cp.y + 1, 2, cp.h - 2);         // shine
+    fill("#dfe4ec"); rect(cp.x, cp.y - 1, cp.w, 2, 1);                       // silver top
   }
 
-  // ── Door ─────────────────────────────────────────────
-  fill("#773311"); noStroke(); rect(98, 110, 20, 58);
-  fill("#FFDD88"); ellipse(101, 141, 5, 5);
+  // ── Roof ─────────────────────────────────────────────
+  if (woodLook) {
+    // striped canopy with a scalloped edge
+    fill(C_RED); rect(6, 64, 100, 17, 4);
+    fill(C_WHITE);
+    for (var st = 0; st < 5; st++) rect(16 + st * 20, 64, 10, 17);
+    for (var sc = 0; sc < 10; sc++) {
+      fill(sc % 2 === 0 ? C_RED : C_WHITE);
+      ellipse(11 + sc * 10, 81, 10, 8);
+    }
+    fill(0, 0, 0, 30); rect(12, 85, 88, 3);               // canopy shadow on the wall
+  } else {
+    // flat modern roof with a glowing strip
+    fill("#2b3550"); rect(6, 64, 100, 16, 3);
+    var glow = techLook ? (gFrame % 40 < 20 ? C_BCYAN : C_BLUE) : C_BLUE;
+    fill(glow); rect(6, 76, 100, 3);
+    fill(0, 0, 0, 30); rect(12, 80, 88, 3);
+  }
+
+  // ── Sign (label upgrades with tier) ──────────────────
+  var signLabel = bldLevel <= 1 ? "SODA STAND" :
+                  bldLevel === 2 ? "SODA WORKS" :
+                  bldLevel === 3 ? "BOTTLING CO." : "MEGA FACTORY";
+  if (techLook) {
+    if (isNight) { fill(95, 212, 255, 60); rect(12, 63, 70, 19, 9); }      // neon glow
+    fill(C_BLACK); rect(15, 65, 64, 15, 7);
+    fill(C_BCYAN);
+  } else {
+    if (isNight) { fill(255, 192, 46, 70); rect(12, 63, 70, 19, 9); }      // warm glow
+    fill("#b07d00"); rect(15, 67, 64, 15, 7);
+    fill(C_BYELLOW); rect(15, 65, 64, 15, 7);
+    fill(C_BLACK);
+  }
+  setFont(FONT_TITLE); textSize(8); textAlign(CENTER, CENTER);
+  text(signLabel, 47, 73);
+  setFont(FONT_BODY);
 
   // ── CARBONATION MACHINE (pipe on roof, eqLevel 1-3) ──
   if (eqLevel > 0) {
@@ -783,42 +818,83 @@ function updateCusts() {
   if (coinTimer > 0) coinTimer--;
 }
 
+// How each of the 5 customers looks
+var cSkin = ["#ffcc99", "#c98f62", "#f3d2b0", "#8d5a3b", "#e8b58a"];
+var cHair = ["#5a3a1e", "#222222", "#d9a441", "#111111", "#a8421f"];
+
 function drawCusts() {
+  var angry = priceRatio() > 1.3;
   var mood = "😊";
-  if (priceRatio() > 1.3) mood = "😠";
+  if (angry) mood = "😠";
   else if (sodaCans === 0) mood = "⏳";
+  var canC = getCanRGB(getDayTime());
 
   noStroke();
   for (var i = 0; i < NUM_CUSTS; i++) {
     var cx = cX[i];
     if (cx < 90 || cx > 405) continue;
 
+    var walking = cPause[i] <= 0;
+    var step = walking ? Math.sin(gFrame * 0.35 + i * 1.7) : 0;   // -1 to 1 as the legs swing
+    var bob  = walking ? -Math.abs(step) : 0;                      // a little bounce
+    var dir  = cDir[i];                                            // -1 walking in, 1 walking out
+    var shirt = cCol[i % 5];
+    var hy = CUST_Y - 12 + bob;                                    // middle of the head
+
     // Shadow on the ground
     fill(0, 0, 0, 45); ellipse(cx, CUST_Y+19, 17, 5);
-    // Body
-    fill(cCol[i % 5]); rect(cx-5, CUST_Y-4, 10, 14, 3);
-    // Head
-    fill("#FFCC99"); ellipse(cx, CUST_Y-11, 13, 13);
-    // Eyes
-    fill(C_BLACK); ellipse(cx-2, CUST_Y-12, 2, 2); ellipse(cx+2, CUST_Y-12, 2, 2);
-    // Legs (walking animation)
-    var sw = Math.floor(gFrame/5 + i) % 2 === 0 ? 3 : -3;
-    fill(cCol[i % 5]);
-    rect(cx-4, CUST_Y+10, 4, 8); rect(cx+1, CUST_Y+10, 4, 8);
 
-    // Mood speech bubble — only while approaching or buying, not while leaving
-    if (cx > 90 && cx < 132 && (cDir[i] === -1 || cPause[i] > 0)) {
-      fill(C_WHITE); noStroke(); rect(cx+4, CUST_Y-27, 24, 17, 3);
-      // Bubble tail
-      fill(C_WHITE); rect(cx+7, CUST_Y-11, 5, 4);
+    // Legs and shoes
+    fill("#3b4660");
+    rect(cx-5 + step*2, CUST_Y+9, 4, 8, 1); rect(cx+1 - step*2, CUST_Y+9, 4, 8, 1);
+    fill(C_BLACK);
+    rect(cx-5 + step*2 + (dir > 0 ? 0 : -1), CUST_Y+16, 5, 2, 1);
+    rect(cx+1 - step*2 + (dir > 0 ? 0 : -1), CUST_Y+16, 5, 2, 1);
+
+    // Back arm, body, front arm
+    fillShade(shirt, 0.8);
+    rect(cx-8, CUST_Y-3+bob + step*1.5, 3, 9, 1);
+    fill(shirt); rect(cx-6, CUST_Y-5+bob, 12, 15, 4);
+    fillShade(shirt, 0.8);
+    rect(cx+5, CUST_Y-3+bob - step*1.5, 3, 9, 1);
+
+    // Walking away with a soda in hand
+    if (dir === 1) {
+      fill(canC[0], canC[1], canC[2]); rect(cx+6, CUST_Y+3+bob - step*1.5, 4, 6, 1);
+      fill("#dfe4ec"); rect(cx+6, CUST_Y+2+bob - step*1.5, 4, 2, 1);
+    }
+
+    // Hair, then the face over it (3 hair styles)
+    fill(cHair[i % 5]);
+    ellipse(cx - dir, hy - 2, 15, 13);
+    if (i % 3 === 1) { rect(cx-8, hy-2, 3, 10, 1); rect(cx+5, hy-2, 3, 10, 1); }   // long hair
+    fill(cSkin[i % 5]); ellipse(cx, hy + 1, 13, 12);
+    if (i % 3 === 2) {                                                              // cap
+      fill(shirt); rect(cx-7, hy-8, 14, 5, 2);
+      rect(dir > 0 ? cx+3 : cx-9, hy-5, 6, 2, 1);
+    }
+
+    // Face looks the way the customer is walking
+    fill(C_BLACK); ellipse(cx-2+dir, hy, 2, 2); ellipse(cx+2+dir, hy, 2, 2);
+    if (angry) {
+      rect(cx-4+dir, hy-3, 3, 1); rect(cx+1+dir, hy-3, 3, 1);   // eyebrows
+      fill("#7a2a2a"); rect(cx-2+dir, hy+4, 4, 1);               // flat mouth
+    } else {
+      fill("#b5523b"); ellipse(cx+dir, hy+4, 4, 2);              // smile
+    }
+
+    // Mood bubble: only while approaching or buying, not while leaving
+    if (cx > 90 && cx < 132 && (dir === -1 || cPause[i] > 0)) {
+      fill(C_WHITE); rect(cx+5, CUST_Y-32, 24, 17, 7);
+      ellipse(cx+9, CUST_Y-14, 4, 4); ellipse(cx+6, CUST_Y-10, 2, 2);   // bubble dots
       fill(C_BLACK); textSize(9); textAlign(CENTER, CENTER);
-      text(mood, cx+16, CUST_Y-18);
+      text(mood, cx+17, CUST_Y-23);
     }
   }
 
   // "+$" coin pop after a sale
   if (coinTimer > 0) {
-    var coinY = CUST_Y - 20 - (12 - coinTimer) * 2;
+    var coinY = CUST_Y - 26 - (12 - coinTimer) * 2;
     fill(C_BYELLOW); stroke(C_BLACK); strokeWeight(1);
     textSize(12); textAlign(CENTER, CENTER);
     text("+$" + sodaPrice.toFixed(2), 112, coinY);
@@ -1320,7 +1396,7 @@ function drawTitle() {
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.5", 200, 286);
+  text("v1.6", 200, 286);
 
   // ── START button (pulsing) ────────────────────────
   drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
