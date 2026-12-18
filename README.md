@@ -1,0 +1,13 @@
+# Soda Tycoon
+
+Run a soda stand and grow it into a soda empire. Click the buttons to manage the store, buy things, trade, hire staff and upgrade.
+
+## How to play
+
+Open `index.html` in a web browser.
+
+## The files
+
+- `soda_tycoon.js` is the game. It was written for Code.org Game Lab and still works there: paste the whole file into a Game Lab project and press Run.
+- `gamelab.js` supplies the Game Lab commands (`rect`, `fill`, `text`, `keyWentDown` and so on) so the same game file runs on a plain web page.
+- `index.html` is the page that loads both.
