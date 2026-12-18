@@ -603,24 +603,24 @@ function drawScene() {
     var whW   = 75 + whLevel * 22; // 97, 119, 141
     var whTop = 106 - whLevel * 8; // 98, 90, 82
     // Body
-    fill("#888888"); noStroke(); rect(100, whTop, whW, 210 - whTop);
+    fill(0, 0, 0, 40); noStroke(); ellipse(100 + whW/2, 169, whW + 16, 9);   // shadow
+    fill("#8d97a8"); rect(100, whTop, whW, 168 - whTop);
     // Corrugation stripes
-    fill("#999999");
-    var stripeH = (210 - whTop) / 7.0;
+    fill("#9aa4b5");
+    var stripeH = (168 - whTop) / 7.0;
     for (var ws = 0; ws < 7; ws++) {
       if (ws % 2 === 0) rect(100, whTop + ws * stripeH, whW, stripeH * 0.5);
     }
     // Flat roof
-    fill("#666666"); rect(98, whTop - 5, whW + 4, 7);
-    fill("#555555"); rect(98, whTop - 8, whW + 4, 4);
+    fill("#5d6678"); rect(98, whTop - 5, whW + 4, 7, 2);
+    fill("#4a5468"); rect(98, whTop - 8, whW + 4, 4, 2);
     // Loading dock door
-    fill("#333333"); rect(126, 156, 30, 54);
-    fill("#444444"); rect(127, 157, 28, 52);
-    fill("#333333");
-    rect(140, 157, 2, 52); rect(127, 170, 28, 2);
-    rect(127, 184, 28, 2); rect(127, 198, 28, 2);
+    fill("#2b3550"); rect(126, 128, 30, 40, 2);
+    fill("#3b4660"); rect(127, 129, 28, 39);
+    fill("#2b3550");
+    rect(127, 138, 28, 2); rect(127, 148, 28, 2); rect(127, 158, 28, 2);
     // Night light above door
-    if (t > 0.70) { fill(255, 220, 100); noStroke(); ellipse(142, 155, 9, 5); }
+    if (t > 0.70) { fill(255, 220, 100); noStroke(); ellipse(141, 126, 9, 5); }
     // Sign (level 2+)
     if (whLevel >= 2) {
       fill("#FFCC44"); textSize(7); textAlign(CENTER, CENTER);
@@ -635,13 +635,16 @@ function drawScene() {
   }
 
   // ── SODA STAND ───────────────────────────────────────
-  // Level 0-1: wooden stand with a striped canopy.  Level 2: workshop.
-  // Level 3-4: metal factory front with a neon sign.
+  // Every building level has its own look:
+  //   0 Backyard Stand  wooden planks, striped canopy, wooden door
+  //   1 Garage          pale siding, red roof, roll-up garage door
+  //   2 Local Workshop  tan boards, dark roof with a blue strip, door with a window
+  //   3 Bottling Plant  metal panels, blinking neon strip, glass doors
+  //   4 Mega Factory    dark steel, gold trim, chasing roof lights
   var isNight  = t > 0.65;
-  var woodLook = bldLevel <= 1;
   var techLook = bldLevel >= 3;
-  var wallCol  = woodLook ? "#d9a441" : (bldLevel === 2 ? "#c9b28a" : (bldLevel === 3 ? "#9fb0c6" : "#8fa3c2"));
-  var trimCol  = techLook ? "#56657d" : "#8a4a22";   // window frame, door frame
+  var wallCol  = ["#d9a441", "#cfd6e2", "#c9b28a", "#9fb0c6", "#33415f"][bldLevel];
+  var trimCol  = ["#8a4a22", "#5d6678", "#8a4a22", "#56657d", "#c9a227"][bldLevel];  // window and door frames
   noStroke();
 
   // soft shadow on the ground
@@ -652,6 +655,8 @@ function drawScene() {
   fillShade(wallCol, 0.9);
   if (techLook) {
     for (var pv = 0; pv < 4; pv++) rect(32 + pv * 20, 80, 1, 88);   // metal panel seams
+  } else if (bldLevel === 1) {
+    for (var sd = 0; sd < 13; sd++) rect(12, 86 + sd * 6, 88, 1);   // narrow siding
   } else {
     for (var ph = 0; ph < 7; ph++) rect(12, 91 + ph * 11, 88, 1);   // planks
   }
@@ -664,10 +669,22 @@ function drawScene() {
     fill(isNight ? "#ffd58a" : "#bfe3ff"); rect(99, 110, 18, 56, 1);   // glass
     fill(trimCol); rect(107, 110, 2, 56);                              // sliding split
     fill(255, 255, 255, 60); rect(101, 112, 3, 50);
+  } else if (bldLevel === 1) {
+    // roll-up garage door
+    fill("#5d6678"); rect(97, 108, 22, 60, 2);
+    fill("#e3e8f1"); rect(99, 110, 18, 58, 1);
+    fill("#b4bccb");
+    for (var gd = 0; gd < 6; gd++) rect(99, 118 + gd * 9, 18, 1);
+    fill("#5d6678"); rect(105, 160, 6, 2, 1);                               // handle
   } else {
     fill("#6e3a18"); rect(97, 108, 22, 60, 5);
     fill("#8a4a22"); rect(99, 110, 18, 58, 4);
-    fill("#a35c2e"); rect(102, 114, 12, 18, 2); rect(102, 138, 12, 24, 2);  // panels
+    if (bldLevel === 2) {
+      fill(isNight ? "#ffd58a" : "#bfe3ff"); rect(102, 114, 12, 16, 2);     // door window
+      fill("#a35c2e"); rect(102, 138, 12, 24, 2);
+    } else {
+      fill("#a35c2e"); rect(102, 114, 12, 18, 2); rect(102, 138, 12, 24, 2);  // panels
+    }
     fill(C_BYELLOW); ellipse(102, 136, 4, 4);                               // knob
   }
 
@@ -704,9 +721,9 @@ function drawScene() {
   var cans;
   if (bldLevel >= 3) {
     // Pyramid: 3 base + 2 middle + 1 top
-    cans = [{x:22,y:114,w:9,h:13},{x:33,y:114,w:9,h:13},{x:44,y:114,w:9,h:13},
-            {x:27,y:101,w:9,h:13},{x:38,y:101,w:9,h:13},
-            {x:32,y:88, w:9,h:13}];
+    cans = [{x:22,y:115,w:9,h:12},{x:33,y:115,w:9,h:12},{x:44,y:115,w:9,h:12},
+            {x:27,y:104,w:9,h:11},{x:38,y:104,w:9,h:11},
+            {x:32,y:94, w:9,h:10}];
   } else if (bldLevel === 2) {
     cans = [{x:25,y:110,w:10,h:17},{x:37,y:110,w:10,h:17},{x:49,y:110,w:10,h:17}];
   } else if (bldLevel === 1) {
@@ -723,7 +740,7 @@ function drawScene() {
   }
 
   // ── Roof ─────────────────────────────────────────────
-  if (woodLook) {
+  if (bldLevel === 0) {
     // striped canopy with a scalloped edge
     fill(C_RED); rect(6, 64, 100, 17, 4);
     fill(C_WHITE);
@@ -733,19 +750,35 @@ function drawScene() {
       ellipse(11 + sc * 10, 81, 10, 8);
     }
     fill(0, 0, 0, 30); rect(12, 85, 88, 3);               // canopy shadow on the wall
+  } else if (bldLevel === 1) {
+    // red garage roof with a white edge
+    fill("#c62828"); rect(6, 64, 100, 16, 3);
+    fill(C_WHITE); rect(6, 76, 100, 3);
+    fill(0, 0, 0, 30); rect(12, 80, 88, 3);
   } else {
     // flat modern roof with a glowing strip
-    fill("#2b3550"); rect(6, 64, 100, 16, 3);
-    var glow = techLook ? (gFrame % 40 < 20 ? C_BCYAN : C_BLUE) : C_BLUE;
-    fill(glow); rect(6, 76, 100, 3);
+    fill(bldLevel === 4 ? "#1a2238" : "#2b3550"); rect(6, 64, 100, 16, 3);
+    if (bldLevel === 4) {
+      // a row of gold lights that chase along the roof
+      fill("#6b5a1e"); rect(6, 76, 100, 3);
+      for (var rl = 0; rl < 10; rl++) {
+        fill((rl + Math.floor(gFrame / 6)) % 3 === 0 ? "#fff3b0" : C_BYELLOW);
+        ellipse(11 + rl * 10, 77, 4, 4);
+      }
+    } else {
+      fill(bldLevel === 3 ? (gFrame % 40 < 20 ? C_BCYAN : C_BLUE) : C_BLUE);
+      rect(6, 76, 100, 3);
+    }
     fill(0, 0, 0, 30); rect(12, 80, 88, 3);
   }
 
   // ── Sign (label upgrades with tier) ──────────────────
-  var signLabel = bldLevel <= 1 ? "SODA STAND" :
-                  bldLevel === 2 ? "SODA WORKS" :
-                  bldLevel === 3 ? "BOTTLING CO." : "MEGA FACTORY";
-  if (techLook) {
+  var signLabel = ["SODA STAND", "SODA GARAGE", "SODA WORKS", "BOTTLING CO.", "MEGA FACTORY"][bldLevel];
+  if (bldLevel === 4) {
+    fill(255, 192, 46, isNight ? 90 : 45); rect(11, 62, 72, 21, 10);       // gold neon glow, always on
+    fill(C_BLACK); rect(15, 65, 64, 15, 7);
+    fill(C_BYELLOW);
+  } else if (bldLevel === 3) {
     if (isNight) { fill(95, 212, 255, 60); rect(12, 63, 70, 19, 9); }      // neon glow
     fill(C_BLACK); rect(15, 65, 64, 15, 7);
     fill(C_BCYAN);
@@ -759,28 +792,18 @@ function drawScene() {
   text(signLabel, 47, 73);
   setFont(FONT_BODY);
 
-  // ── CARBONATION MACHINE (pipe on roof, eqLevel 1-3) ──
-  if (eqLevel > 0) {
-    var pipeH    = 16 + eqLevel * 12; // 28, 40, 52
-    var pipeTY   = 65 - pipeH;
-    var pipeX    = 73;
-    // Pipe body
-    fill("#556677"); noStroke(); rect(pipeX, pipeTY, 8, pipeH);
-    // Rings
-    fill("#88AACC");
-    for (var pr = 0; pr < eqLevel; pr++) {
-      rect(pipeX - 1, pipeTY + 7 + pr * Math.floor(pipeH / (eqLevel + 1)), 10, 3);
-    }
-    // Cap
-    fill("#445566"); rect(pipeX - 2, pipeTY, 12, 5);
-    // Bubbles rising from pipe
-    fill(88, 188, 230); noStroke();
-    for (var pb = 0; pb < eqLevel + 1; pb++) {
-      var pbProg = (gFrame * (pb + 1) * 0.7 + pb * 19) % 50;
-      var pbY    = pipeTY - pbProg;
-      var pbX    = pipeX + 4 + Math.sin(gFrame * 0.04 + pb * 2.0) * 5;
-      if (pbProg < 50 && pbY > 30) ellipse(pbX, pbY, 5 + pb * 2, 5 + pb * 2);
-    }
+  // ── CARBONATION MACHINE: one more roof tank per level (eqLevel 1-3) ──
+  // The tanks stay short so they fit under the goal bar at the top.
+  for (var pk = 0; pk < eqLevel; pk++) {
+    var pipeX = 92 - pk * 12;
+    fill("#56657d"); noStroke(); rect(pipeX, 51, 9, 13, 2);        // tank
+    fill("#8fb4d9"); rect(pipeX, 56, 9, 2);                        // ring
+    fill("#3b4660"); rect(pipeX - 1, 49, 11, 4, 2);                // cap
+    fill(255, 255, 255, 70); rect(pipeX + 1, 53, 2, 10);           // shine
+    // one bubble rising from each tank
+    var pbProg = (gFrame * 0.5 + pk * 9) % 14;
+    fill(136, 204, 255, 200 - pbProg * 12);
+    ellipse(pipeX + 4 + Math.sin(gFrame * 0.08 + pk * 2.0) * 2, 48 - pbProg * 0.4, 4, 4);
   }
 
   drawBubbles();
