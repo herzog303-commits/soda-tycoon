@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.7
+// 🥤 SODA TYCOON v1.9
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -99,7 +99,7 @@ var staff   = {sc:0, wo:0, mg:0, sr:0};
 var S_KEYS  = ["sc","wo","mg","sr"];
 var S_NAMES = ["Scientist","Factory Worker","Manager","Sales Rep"];
 var S_EMOJI = ["🔬","⚙️","📋","💼"];
-var S_COSTS = [500, 150, 150, 400];
+var S_COSTS = [250, 100, 150, 200];
 var S_DESC  = [
   "Better recipes: +5 satisfaction each (max 4)",
   "Each worker makes cans faster",
@@ -110,11 +110,11 @@ var S_DESC  = [
 // ── BUILDINGS ─────────────────────────────────────────
 var bldLevel  = 0;
 var BLD_NAMES = ["Backyard Stand","Garage","Local Workshop","Local Bottling Plant","Mega Factory"];
-var BLD_COSTS = [0, 500, 2000, 8000, 25000];
+var BLD_COSTS = [0, 300, 900, 2500, 6000];
 var eqLevel   = 0;   // carbonation machine level 0-3
-var EQ_COSTS  = [0, 1000, 3000, 8000];
+var EQ_COSTS  = [0, 400, 1000, 2500];
 var whLevel   = 0;   // warehouse level 0-3
-var WH_COSTS  = [0, 800, 2500, 7000];
+var WH_COSTS  = [0, 250, 700, 1800];
 
 // ── TIMERS ─────────────────────────────────────────────
 var TIMER_15     = 27000; // ← Set to 300 for fast testing!
@@ -173,13 +173,26 @@ var GOALS = [
   {text:"Reach 80% satisfaction",    kind:"sat",    n:80,    reward:300},
   {text:"Build the Local Workshop",  kind:"bld",    n:2,     reward:600},
   {text:"Get a streak of 30",        kind:"streak", n:30,    reward:500},
-  {text:"Earn $5000 from soda",      kind:"earned", n:5000,  reward:1000},
+  {text:"Earn $2500 from soda",      kind:"earned", n:2500,  reward:1000},
   {text:"Build the Bottling Plant",  kind:"bld",    n:3,     reward:2000},
   {text:"Sell 1500 cans",            kind:"sold",   n:1500,  reward:2500},
   {text:"Build the Mega Factory",    kind:"bld",    n:4,     reward:5000},
-  {text:"Earn $50000 from soda",     kind:"earned", n:50000, reward:10000}
+  {text:"Earn $20000 from soda",     kind:"earned", n:20000, reward:10000}
 ];
 var goalIdx     = 0;   // which goal you are on
+// ── WINNING ───────────────────────────────────────────
+// You win by building the Mega Factory. The game times how long it took
+// and remembers your best time, even after NEW GAME.
+var BEST_KEY      = "soda-tycoon-best-v1";
+var playFrames    = 0;      // frames played in this game (30 a second)
+var won           = false;  // has this game been won yet?
+var winFrames     = 0;      // playFrames at the moment of winning
+var bestWinFrames = 0;      // fastest win ever (0 = never won)
+var newBest       = false;  // was this win a new best time?
+var CONFETTI      = 70;
+var cfX = [], cfY = [], cfV = [], cfC = [];
+var CF_COLS = ["#ff4d6d", "#ffc02e", "#2f7bff", "#22b455", "#8e4dff", "#19c3d6"];
+
 var totalSold   = 0;   // cans sold in the whole game
 var totalEarned = 0;   // money earned from soda in the whole game
 
@@ -303,6 +316,7 @@ function initGame() {
     tbSpd.push(0.25 + randomNumber(0, 40) / 100.0);
   }
   saveExists = hasSave();
+  loadBest();
   // Pick random tagline for this session
   selectedTagline = TAGLINES[randomNumber(0, TAGLINES.length - 1)];
 }
@@ -1138,6 +1152,32 @@ function restock(apply) {
 }
 
 // True when hiring one more of this kind of staff would change nothing
+// True when the player can pay for at least one upgrade right now
+function canAffordUpgrade() {
+  if (bldLevel < 4 && cash >= BLD_COSTS[bldLevel+1]) return true;
+  if (eqLevel < 3 && cash >= EQ_COSTS[eqLevel+1]) return true;
+  if (whLevel < 3 && cash >= WH_COSTS[whLevel+1]) return true;
+  return false;
+}
+
+// True when the player can pay for at least one hire right now
+function canAffordHire() {
+  for (var i = 0; i < S_COSTS.length; i++) {
+    if (!hireMaxed(i) && cash >= S_COSTS[i]) return true;
+  }
+  return false;
+}
+
+// A small bouncing gold "!" on a menu button: something is ready to buy
+function drawReadyBadge(x, y) {
+  var by = y + Math.sin(gFrame / 5) * 2;
+  noStroke();
+  fill(C_BYELLOW); ellipse(x, by, 18, 18);
+  fill(C_BLACK); setFont(FONT_TITLE); textSize(13); textAlign(CENTER, CENTER);
+  text("!", x, by + 1);
+  setFont(FONT_BODY);
+}
+
 function hireMaxed(i) {
   if (i === 0) return staff.sc >= 4;
   if (i === 1) return prodInterval - staff.wo * PROD_PER_WO <= 15;
@@ -1229,7 +1269,8 @@ function saveGame() {
       rare: rare, staff: staff, bldLevel: bldLevel, eqLevel: eqLevel, whLevel: whLevel,
       prodInterval: prodInterval, custSat: custSat, mktPrices: mktPrices,
       goalIdx: goalIdx, totalSold: totalSold, totalEarned: totalEarned,
-      handServed: handServed, bestStreak: bestStreak
+      handServed: handServed, bestStreak: bestStreak,
+      playFrames: playFrames, won: won, winFrames: winFrames
     }));
     saveExists = true;
   } catch (e) { /* storage full or blocked: play on without saving */ }
@@ -1265,6 +1306,9 @@ function loadGame() {
     goalIdx = num(d.goalIdx, 0);
     totalSold = num(d.totalSold, 0); totalEarned = num(d.totalEarned, 0);
     handServed = num(d.handServed, 0); bestStreak = num(d.bestStreak, 0);
+    // A save from before the game had timing: count it as already won, so no made-up time shows
+    won = d.won === true || (bldLevel >= 4 && typeof d.playFrames !== "number");
+    playFrames = num(d.playFrames, 0); winFrames = num(d.winFrames, 0);
   } catch (e) { /* a broken save: start fresh */ }
 }
 
@@ -1281,6 +1325,94 @@ function newGame() {
   miniEvent = 0; tNextMini = 300; tAllowance = TIMER_15;
   goalIdx = 0; totalSold = 0; totalEarned = 0;
   handServed = 0; streak = 0; bestStreak = 0; tStreak = 0;
+  playFrames = 0; won = false; winFrames = 0; newBest = false;
+}
+
+// ── winning ──
+// Frames as a clock, like 7:05
+function clockText(frames) {
+  var secs = Math.floor(frames / 30);
+  var m = Math.floor(secs / 60);
+  var sLeft = secs % 60;
+  return m + ":" + (sLeft < 10 ? "0" : "") + sLeft;
+}
+
+function loadBest() {
+  if (!canSave()) return;
+  try { bestWinFrames = num(parseInt(localStorage.getItem(BEST_KEY), 10), 0); }
+  catch (e) { bestWinFrames = 0; }
+}
+
+// Called once, the moment the Mega Factory is built
+function winGame() {
+  won = true;
+  winFrames = playFrames;
+  newBest = bestWinFrames === 0 || winFrames < bestWinFrames;
+  if (newBest) {
+    bestWinFrames = winFrames;
+    if (canSave()) { try { localStorage.setItem(BEST_KEY, "" + bestWinFrames); } catch (e) { /* ignore */ } }
+  }
+  for (var i = 0; i < CONFETTI; i++) {
+    cfX[i] = randomNumber(0, 400); cfY[i] = randomNumber(-400, 0);
+    cfV[i] = randomNumber(2, 5);   cfC[i] = randomNumber(0, CF_COLS.length - 1);
+  }
+  saveGame();
+  gScreen = "WIN";
+}
+
+function drawConfetti() {
+  noStroke();
+  for (var i = 0; i < CONFETTI; i++) {
+    cfY[i] += cfV[i];
+    cfX[i] += Math.sin((gFrame + i * 9) / 8) * 1.5;
+    if (cfY[i] > 404) { cfY[i] = -6; cfX[i] = randomNumber(0, 400); }
+    fill(CF_COLS[cfC[i]]);
+    if (i % 2 === 0) rect(cfX[i], cfY[i], 6, 4, 1);
+    else rect(cfX[i], cfY[i], 4, 7, 1);
+  }
+}
+
+function drawWinRow(y, label, value) {
+  fill("#eef3fb"); noStroke(); rect(48, y, 304, 20, 6);
+  fill(C_BLACK); textSize(10); textAlign(LEFT, CENTER);  text(label, 58, y + 10);
+  textAlign(RIGHT, CENTER); text(value, 342, y + 10);
+}
+
+function drawWin() {
+  background(C_BLACK);
+  drawScene(); drawStatusBar();
+
+  // Results card
+  noStroke();
+  fill("#b07d00"); rect(30, 126, 340, 262, 16);
+  fill(C_WHITE);   rect(30, 122, 340, 262, 16);
+  fill(C_BYELLOW); rect(30, 122, 340, 44, 16);
+  fill(C_BLACK); setFont(FONT_TITLE); textSize(18); textAlign(CENTER, CENTER);
+  text("🏆 YOU'RE A SODA TYCOON! 🏆", 200, 145);
+
+  fill(C_BLUE); textSize(26);
+  text(clockText(winFrames), 200, 190);
+  setFont(FONT_BODY);
+  fill(C_DGRAY); textSize(9);
+  text("your time from backyard stand to Mega Factory", 200, 174);
+  if (newBest) {
+    fill(gFrame % 20 < 10 ? C_RED : "#ff8f1f"); textSize(11);
+    text("★ NEW BEST TIME! ★", 200, 211);
+  } else {
+    fill(C_DGRAY); textSize(10);
+    text("Best time: " + clockText(bestWinFrames) + "  — can you beat it?", 200, 211);
+  }
+
+  drawWinRow(224, "Cans sold", "" + totalSold);
+  drawWinRow(247, "Customers you served yourself", "" + handServed);
+  drawWinRow(270, "Best streak", "" + bestStreak);
+  drawWinRow(293, "Money earned from soda", fmt(totalEarned));
+
+  drawBtn(46, 328, 150, 36, "KEEP PLAYING", C_GREEN);
+  drawBtn(204, 328, 150, 36, "RACE AGAIN", C_BLUE);
+  drawConfetti();
+  if (wasClicked(46, 328, 150, 36)) { gScreen = "MAIN"; }
+  else if (wasClicked(204, 328, 150, 36)) { newGame(); gScreen = "MAIN"; }
 }
 
 // Frames between cans: each worker takes some off.
@@ -1317,6 +1449,10 @@ function drawDescBar() {
 
 function updateGame() {
   gFrame++;
+  if (!won) {
+    playFrames++;
+    if (bldLevel >= 4) winGame();
+  }
 
   // Button squish countdown
   for (var i = 0; i < 6; i++) { if (squish[i] > 0) squish[i]--; }
@@ -1581,7 +1717,7 @@ function drawTitle() {
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.7", 200, 286);
+  text("v1.9" + (bestWinFrames > 0 ? "     🏆 Best time " + clockText(bestWinFrames) : ""), 200, 286);
 
   // ── START button (pulsing) ────────────────────────
   drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
@@ -1660,6 +1796,8 @@ function drawMain() {
 
   for (var i = 0; i < 6; i++) {
     drawNavBtn(i, xs[i], ys[i], bw, bh, NAV_LABELS[i], NAV_COLORS[i]);
+    if (screens[i] === "UPGRADE" && canAffordUpgrade()) drawReadyBadge(xs[i] + bw - 12, ys[i] + 6);
+    if (screens[i] === "HIRE" && canAffordHire()) drawReadyBadge(xs[i] + bw - 12, ys[i] + 6);
     if (wasClicked(xs[i], ys[i], bw, bh)) {
       squish[i] = 12;
       gScreen = screens[i];
@@ -2206,6 +2344,7 @@ function draw() {
   else if (gScreen === "TRADE")    drawTrade();
   else if (gScreen === "HIRE")     drawHire();
   else if (gScreen === "UPGRADE")  drawUpgrade();
+  else if (gScreen === "WIN")      drawWin();
 
   if (eventActive) drawEventOverlay();
 }
