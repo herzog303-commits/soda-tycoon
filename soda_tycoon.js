@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.9
+// 🥤 SODA TYCOON v1.10
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -1717,7 +1717,7 @@ function drawTitle() {
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.9" + (bestWinFrames > 0 ? "     🏆 Best time " + clockText(bestWinFrames) : ""), 200, 286);
+  text("v1.10" + (bestWinFrames > 0 ? "     🏆 Best time " + clockText(bestWinFrames) : ""), 200, 286);
 
   // ── START button (pulsing) ────────────────────────
   drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
@@ -2185,7 +2185,14 @@ function drawHire() {
     drawBtn(bx+252, cy+22, 90, 28, maxed ? "MAXED" : "HIRE  "+fmt(S_COSTS[i]), maxed ? C_DGRAY : C_GREEN);
     if (maxed && wasClicked(bx+252, cy+22, 90, 28)) showNotif("More "+S_NAMES[i]+"s would not help right now.");
     if (!maxed && wasClicked(bx+252, cy+22, 90, 28)) {
-      if (cash >= S_COSTS[i]){cash-=S_COSTS[i]; staff[S_KEYS[i]]++; showNotif("Hired a "+S_NAMES[i]+"!");}
+      if (cash >= S_COSTS[i]) {
+        cash -= S_COSTS[i]; staff[S_KEYS[i]]++;
+        if (S_KEYS[i] === "sc") {
+          // A scientist lifts satisfaction right away, and keeps it 5 higher from then on
+          custSat = Math.min(100, custSat + 5);
+          showNotif("Hired a Scientist! Satisfaction +5%");
+        } else showNotif("Hired a "+S_NAMES[i]+"!");
+      }
       else showNotif("Need "+fmt(S_COSTS[i])+" to hire "+S_NAMES[i]);
     }
     cy += 78;
