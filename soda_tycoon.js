@@ -1,5 +1,5 @@
 // ====================================================
-// 🥤 SODA TYCOON v1.10
+// 🥤 SODA TYCOON v1.11
 //    Code.org Game Lab
 // ====================================================
 // HOW TO USE:
@@ -170,11 +170,11 @@ var GOALS = [
   {text:"Upgrade the Carbonation",   kind:"eq",     n:1,     reward:300},
   {text:"Serve 50 customers yourself", kind:"served", n:50,  reward:300},
   {text:"Sell 300 cans",             kind:"sold",   n:300,   reward:400},
-  {text:"Reach 80% satisfaction",    kind:"sat",    n:80,    reward:300},
   {text:"Build the Local Workshop",  kind:"bld",    n:2,     reward:600},
   {text:"Get a streak of 30",        kind:"streak", n:30,    reward:500},
   {text:"Earn $2500 from soda",      kind:"earned", n:2500,  reward:1000},
   {text:"Build the Bottling Plant",  kind:"bld",    n:3,     reward:2000},
+  {text:"Reach 80% satisfaction",    kind:"sat",    n:80,    reward:2000},
   {text:"Sell 1500 cans",            kind:"sold",   n:1500,  reward:2500},
   {text:"Build the Mega Factory",    kind:"bld",    n:4,     reward:5000},
   {text:"Earn $20000 from soda",     kind:"earned", n:20000, reward:10000}
@@ -1717,7 +1717,7 @@ function drawTitle() {
 
   // ── Credit line ────────────────────────────────────
   fill(C_DGRAY); textSize(8); textAlign(CENTER, CENTER);
-  text("v1.10" + (bestWinFrames > 0 ? "     🏆 Best time " + clockText(bestWinFrames) : ""), 200, 286);
+  text("v1.11" + (bestWinFrames > 0 ? "     🏆 Best time " + clockText(bestWinFrames) : ""), 200, 286);
 
   // ── START button (pulsing) ────────────────────────
   drawBtn(112, 302, 176, 44, saveExists ? "▶   CONTINUE" : "▶   START GAME", pulse ? C_GREEN : "#006600");
